@@ -51,42 +51,20 @@
                 const userDoc = await window.FB.getDoc(userDocRef);
                 if (userDoc.exists()) {
                     const data = userDoc.data();
-                    activeUser = { uid: user.uid, email: user.email, name: data.name, role: data.role };
+                    window.activeUser = { uid: user.uid, email: user.email, name: data.name, role: data.role };
                 } else {
-                    activeUser = { uid: user.uid, email: user.email, name: user.email, role: 'tecnico' };
+                    window.activeUser = { uid: user.uid, email: user.email, name: user.email, role: 'tecnico' };
                 }
                 applyUserSession();
             } else {
-                activeUser = null;
+                window.activeUser = null;
                 document.getElementById('login-modal').classList.remove('hidden');
                 document.getElementById('user-session-badge').classList.add('hidden');
             }
         });
 
 
-        document.addEventListener('DOMContentLoaded', () => {
-            initLogo();
-            initDateAndDoc();
-            setupCanvas('canvas-tecnico');
-            setupCanvas('canvas-cliente');
-            renderChecklist();
-            addAssetRow();
-            addExtraRow();
-            addDailyExpenseRow();
-            addDailyFuelRow();
-            restoreDraftFromLocal();
-            const fabBtn = document.getElementById('ai-helper-fab');
-            if (fabBtn && !fabBtn.dataset.bound) {
-                fabBtn.dataset.bound = '1';
-                fabBtn.addEventListener('click', (ev) => {
-                    ev.preventDefault();
-                    toggleTechAssistantModal();
-                });
-            }
-            const dateInput = document.getElementById('daily_report_date');
-            if (dateInput) dateInput.valueAsDate = new Date();
-            updateDailyTotals();
-        });
+        // L'inizializzazione UI è gestita in initAppUI() nello script principale per evitare duplicazioni.
     </script>
 
     <script>
@@ -260,7 +238,7 @@
                     <i class="fas fa-fire"></i> <span>Caldaia</span>
                 </button>
                 <button onclick="switchTab('new-report', false, 'base'); preparePreReport('base')" id="tab-btn-base" class="tab-nav-btn whitespace-nowrap px-3 py-2 text-xs font-semibold text-slate-300 hover:text-white bg-slate-800/60 hover:bg-slate-800 rounded-xl flex items-center gap-1.5 transition active:scale-95">
-                    <i class="fas fa-file-lines"></i> <span>Base</span>
+                    <i class="fas fa-file-lines"></i> <span>Consegne</span>
                 </button>
                 <button onclick="switchTab('history')" id="tab-btn-history" class="tab-nav-btn whitespace-nowrap px-3 py-2 text-xs font-semibold text-slate-300 hover:text-white bg-slate-800/60 hover:bg-slate-800 rounded-xl flex items-center gap-1.5 transition active:scale-95">
                     <i class="fas fa-history"></i> <span>Storico</span>
@@ -305,9 +283,20 @@
             </div>
 
             <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
-                <div class="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
-                    <h2 id="tasks-table-title" class="text-xs font-bold uppercase tracking-wider text-slate-600">Elenco Incarichi</h2>
-                    <span id="tasks-count-tag" class="text-xs font-bold bg-amber-100 text-amber-800 px-3 py-1 rounded-full">0 Incarichi</span>
+                <div class="p-4 border-b border-slate-100 flex flex-wrap justify-between items-center gap-2 bg-slate-50/50">
+                    <div>
+                        <h2 id="tasks-table-title" class="text-xs font-bold uppercase tracking-wider text-slate-600">Elenco Incarichi</h2>
+                        <p class="text-[11px] text-slate-400">Usa le frecce ↑ / ↓ per scegliere da quale intervento partire e l’ordine successivo.</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="sortTasksByScheduledTime()" class="h-8 px-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] rounded-xl transition flex items-center gap-1">
+                            <i class="fas fa-clock text-amber-600"></i> Ordina per Ora
+                        </button>
+                        <button type="button" onclick="resetManualTaskOrder()" class="h-8 px-2.5 bg-slate-100 hover:bg-slate-200 text-slate-600 font-semibold text-[11px] rounded-xl transition">
+                            Reset Ordine
+                        </button>
+                        <span id="tasks-count-tag" class="text-xs font-bold bg-amber-100 text-amber-800 px-3 py-1 rounded-full">0 Incarichi</span>
+                    </div>
                 </div>
 
                 <div id="tasks-mobile-list" class="divide-y divide-slate-100 block"></div>
@@ -494,8 +483,11 @@
                             <input type="text" id="doc_num" class="w-full h-11 text-xs border border-slate-200 rounded-xl px-3 font-mono font-bold text-iltRed bg-slate-50/50 outline-none">
                         </div>
                         <div class="space-y-1">
-                            <label class="block text-xs font-bold text-slate-600 uppercase">Data Intervento</label>
-                            <input type="date" id="doc_date" class="w-full h-11 text-xs border border-slate-200 rounded-xl px-3 outline-none">
+                            <label class="block text-xs font-bold text-slate-600 uppercase">Data & Ora Intervento</label>
+                            <div class="grid grid-cols-2 gap-1.5">
+                                <input type="date" id="doc_date" oninput="syncToPrint()" class="w-full h-11 text-xs border border-slate-200 rounded-xl px-2.5 outline-none">
+                                <input type="time" id="doc_time" value="09:00" oninput="syncToPrint()" class="w-full h-11 text-xs border border-slate-200 rounded-xl px-2.5 font-mono outline-none">
+                            </div>
                         </div>
                         <div class="space-y-1">
                             <label class="block text-xs font-bold text-slate-600 uppercase">Tipologia Intervento</label>
@@ -517,14 +509,21 @@
                             <input type="text" id="cliente_nome" placeholder="Es. Giuseppe Rossi" class="w-full h-11 text-xs border border-slate-200 rounded-xl px-3 outline-none" oninput="syncToPrint()">
                         </div>
 
-                        <div class="sm:col-span-2 space-y-1">
-                            <div class="flex justify-between items-center">
+                        <div class="sm:col-span-2 space-y-1 relative">
+                            <div class="flex justify-between items-center gap-2">
                                 <label class="block text-xs font-bold text-slate-600 uppercase">Indirizzo / Ubicazione Immobile</label>
-                                <a id="btn-open-maps" href="#" target="_blank" rel="noopener" class="hidden text-[11px] font-bold text-sky-600 hover:underline flex items-center gap-1">
-                                    <i class="fas fa-map-location-dot"></i> Apri Mappa
-                                </a>
+                                <div class="flex items-center gap-2">
+                                    <button type="button" id="btn-verify-address" onclick="verifyClientAddressMatch(true)" class="text-[11px] font-bold text-amber-700 hover:underline flex items-center gap-1">
+                                        <i class="fas fa-magnifying-glass-location"></i> Verifica Comune
+                                    </button>
+                                    <a id="btn-open-maps" href="#" target="_blank" rel="noopener" class="hidden text-[11px] font-bold text-sky-600 hover:underline flex items-center gap-1">
+                                        <i class="fas fa-map-location-dot"></i> Apri Mappa
+                                    </a>
+                                </div>
                             </div>
-                            <input type="text" id="cliente_indirizzo" placeholder="Es. Via Roma 123, Palermo" class="w-full h-11 text-xs border border-slate-200 rounded-xl px-3 outline-none" oninput="syncToPrint()">
+                            <input type="text" id="cliente_indirizzo" autocomplete="off" placeholder="Es. Via Roma 33, Palermo" class="w-full h-11 text-xs border border-slate-200 rounded-xl px-3 outline-none focus:ring-2 focus:ring-iltBlue" oninput="handleAddressInputChange()" onfocus="handleAddressInputChange()" onblur="setTimeout(() => hideAddressSuggestions(), 180)">
+                            <div id="address-suggestions-box" class="hidden absolute left-0 right-0 top-[70px] z-30 bg-white border border-slate-200 rounded-xl shadow-xl overflow-hidden text-xs divide-y divide-slate-100"></div>
+                            <div id="address-validation-feedback" class="hidden text-[11px] rounded-xl px-3 py-2 border"></div>
                         </div>
                         <div class="space-y-1">
                             <label class="block text-xs font-bold text-slate-600 uppercase">Codice Fiscale / P.IVA</label>
@@ -550,7 +549,19 @@
                         </div>
                         <div class="sm:col-span-2 space-y-1">
                             <label class="block text-xs font-bold text-slate-600 uppercase">Note Logistiche / Accesso Cantiere</label>
-                            <input type="text" id="note_logistiche" placeholder="Es. Scala B, Piano 3" class="w-full h-11 text-xs border border-slate-200 rounded-xl px-3 outline-none">
+                            <input type="text" id="note_logistiche" placeholder="Es. Scala B, Piano 3" class="w-full h-11 text-xs border border-slate-200 rounded-xl px-3 outline-none" oninput="syncToPrint()">
+                        </div>
+                        <div class="space-y-1">
+                            <label class="block text-xs font-bold text-slate-600 uppercase">Rivenditore / Punto Vendita</label>
+                            <input type="text" id="rivenditore" placeholder="Es. MediaWorld / Unieuro" class="w-full h-11 text-xs border border-slate-200 rounded-xl px-3 outline-none" oninput="syncToPrint()">
+                        </div>
+                        <div class="space-y-1">
+                            <label class="block text-xs font-bold text-slate-600 uppercase">N° Bolla / Scontrino / Ordine</label>
+                            <input type="text" id="num_scontrino" placeholder="Es. ORD-99881" class="w-full h-11 text-xs border border-slate-200 rounded-xl px-3 font-mono outline-none" oninput="syncToPrint()">
+                        </div>
+                        <div class="sm:col-span-2 space-y-1">
+                            <label class="block text-xs font-bold text-slate-600 uppercase">Totale Acquisto / Valore Documento (€)</label>
+                            <input type="text" id="totale_acquisto" placeholder="Es. € 899.00" class="w-full h-11 text-xs border border-slate-200 rounded-xl px-3 font-mono outline-none" oninput="syncToPrint()">
                         </div>
                     </div>
                 </div>
@@ -710,6 +721,90 @@
                     </div>
                 </div>
 
+                <!-- FOTO CANTIERE (MAX 4) -->
+                <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200/80 space-y-4">
+                    <div class="flex flex-wrap justify-between items-center border-b border-slate-100 pb-3 gap-2">
+                        <h2 class="text-xs sm:text-sm font-bold text-slate-800 flex items-center gap-2">
+                            <span class="p-2 bg-amber-50 text-amber-600 rounded-xl"><i class="fas fa-camera"></i></span>
+                            <span>5. Documentazione Fotografica Cantiere (Max 4 Foto)</span>
+                        </h2>
+                        <div class="flex items-center gap-2">
+                            <span id="photos-count-badge" class="text-[11px] font-bold bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full">0 / 4 Foto</span>
+                            <button type="button" onclick="clearAllReportPhotos()" class="text-xs text-rose-500 font-bold hover:underline py-1 px-2">Rimuovi tutte</button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" id="report-photos-grid">
+                        <!-- Slot 1 -->
+                        <div class="border-2 border-dashed border-slate-200 rounded-2xl p-3 bg-slate-50/60 flex flex-col justify-between gap-2.5" id="photo-slot-card-1">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[11px] font-bold text-slate-600 uppercase">Foto 1</span>
+                                <button type="button" id="photo-remove-1" onclick="removeReportPhoto(1)" class="hidden text-xs text-rose-500 hover:text-rose-700 font-bold"><i class="fas fa-trash-can"></i></button>
+                            </div>
+                            <label for="photo-input-1" class="cursor-pointer block relative rounded-xl overflow-hidden bg-white border border-slate-200 h-36 flex items-center justify-center group">
+                                <img id="photo-preview-1" class="hidden w-full h-full object-cover" alt="Anteprima Foto 1">
+                                <div id="photo-placeholder-1" class="text-center p-3 text-slate-400 group-hover:text-sky-600 transition">
+                                    <i class="fas fa-camera text-2xl mb-1 block"></i>
+                                    <span class="text-[11px] font-semibold block">Scatta o Carica</span>
+                                </div>
+                            </label>
+                            <input type="file" id="photo-input-1" accept="image/*" capture="environment" onchange="handleReportPhotoUpload(1, event)" class="hidden">
+                            <input type="text" id="photo-caption-1" placeholder="Didascalia (es. Unità Interna)" oninput="updatePhotoCaption(1, this.value)" class="w-full h-9 text-xs border border-slate-200 rounded-xl px-2.5 bg-white outline-none focus:ring-1 focus:ring-sky-500">
+                        </div>
+
+                        <!-- Slot 2 -->
+                        <div class="border-2 border-dashed border-slate-200 rounded-2xl p-3 bg-slate-50/60 flex flex-col justify-between gap-2.5" id="photo-slot-card-2">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[11px] font-bold text-slate-600 uppercase">Foto 2</span>
+                                <button type="button" id="photo-remove-2" onclick="removeReportPhoto(2)" class="hidden text-xs text-rose-500 hover:text-rose-700 font-bold"><i class="fas fa-trash-can"></i></button>
+                            </div>
+                            <label for="photo-input-2" class="cursor-pointer block relative rounded-xl overflow-hidden bg-white border border-slate-200 h-36 flex items-center justify-center group">
+                                <img id="photo-preview-2" class="hidden w-full h-full object-cover" alt="Anteprima Foto 2">
+                                <div id="photo-placeholder-2" class="text-center p-3 text-slate-400 group-hover:text-sky-600 transition">
+                                    <i class="fas fa-camera text-2xl mb-1 block"></i>
+                                    <span class="text-[11px] font-semibold block">Scatta o Carica</span>
+                                </div>
+                            </label>
+                            <input type="file" id="photo-input-2" accept="image/*" capture="environment" onchange="handleReportPhotoUpload(2, event)" class="hidden">
+                            <input type="text" id="photo-caption-2" placeholder="Didascalia (es. Unità Esterna)" oninput="updatePhotoCaption(2, this.value)" class="w-full h-9 text-xs border border-slate-200 rounded-xl px-2.5 bg-white outline-none focus:ring-1 focus:ring-sky-500">
+                        </div>
+
+                        <!-- Slot 3 -->
+                        <div class="border-2 border-dashed border-slate-200 rounded-2xl p-3 bg-slate-50/60 flex flex-col justify-between gap-2.5" id="photo-slot-card-3">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[11px] font-bold text-slate-600 uppercase">Foto 3</span>
+                                <button type="button" id="photo-remove-3" onclick="removeReportPhoto(3)" class="hidden text-xs text-rose-500 hover:text-rose-700 font-bold"><i class="fas fa-trash-can"></i></button>
+                            </div>
+                            <label for="photo-input-3" class="cursor-pointer block relative rounded-xl overflow-hidden bg-white border border-slate-200 h-36 flex items-center justify-center group">
+                                <img id="photo-preview-3" class="hidden w-full h-full object-cover" alt="Anteprima Foto 3">
+                                <div id="photo-placeholder-3" class="text-center p-3 text-slate-400 group-hover:text-sky-600 transition">
+                                    <i class="fas fa-camera text-2xl mb-1 block"></i>
+                                    <span class="text-[11px] font-semibold block">Scatta o Carica</span>
+                                </div>
+                            </label>
+                            <input type="file" id="photo-input-3" accept="image/*" capture="environment" onchange="handleReportPhotoUpload(3, event)" class="hidden">
+                            <input type="text" id="photo-caption-3" placeholder="Didascalia (es. Manometro / Vuoto)" oninput="updatePhotoCaption(3, this.value)" class="w-full h-9 text-xs border border-slate-200 rounded-xl px-2.5 bg-white outline-none focus:ring-1 focus:ring-sky-500">
+                        </div>
+
+                        <!-- Slot 4 -->
+                        <div class="border-2 border-dashed border-slate-200 rounded-2xl p-3 bg-slate-50/60 flex flex-col justify-between gap-2.5" id="photo-slot-card-4">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[11px] font-bold text-slate-600 uppercase">Foto 4</span>
+                                <button type="button" id="photo-remove-4" onclick="removeReportPhoto(4)" class="hidden text-xs text-rose-500 hover:text-rose-700 font-bold"><i class="fas fa-trash-can"></i></button>
+                            </div>
+                            <label for="photo-input-4" class="cursor-pointer block relative rounded-xl overflow-hidden bg-white border border-slate-200 h-36 flex items-center justify-center group">
+                                <img id="photo-preview-4" class="hidden w-full h-full object-cover" alt="Anteprima Foto 4">
+                                <div id="photo-placeholder-4" class="text-center p-3 text-slate-400 group-hover:text-sky-600 transition">
+                                    <i class="fas fa-camera text-2xl mb-1 block"></i>
+                                    <span class="text-[11px] font-semibold block">Scatta o Carica</span>
+                                </div>
+                            </label>
+                            <input type="file" id="photo-input-4" accept="image/*" capture="environment" onchange="handleReportPhotoUpload(4, event)" class="hidden">
+                            <input type="text" id="photo-caption-4" placeholder="Didascalia (es. Targhetta S/N)" oninput="updatePhotoCaption(4, this.value)" class="w-full h-9 text-xs border border-slate-200 rounded-xl px-2.5 bg-white outline-none focus:ring-1 focus:ring-sky-500">
+                        </div>
+                    </div>
+                </div>
+
                 <!-- FIRME TOUCH AMICHEVOLI PER SMARTPHONE -->
                 <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200/80 grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div class="space-y-2">
@@ -780,12 +875,21 @@
                         <div>
                             <div class="font-bold text-slate-800 uppercase border-b border-slate-200 pb-0.5 mb-1 text-[9px]">RIFERIMENTI</div>
                             <div class="space-y-0.5">
+                                <p><strong>Note Logistiche:</strong> <span id="prt_note_logistiche">-</span></p>
                                 <p><strong>Rivenditore:</strong> <span id="prt_rivenditore">-</span></p>
                                 <p><strong>Bolla/Ricevuta:</strong> <span id="prt_num_scontrino">-</span></p>
                                 <p><strong>Totale:</strong> <span id="prt_totale_acquisto">-</span></p>
                                 <p><strong>Tipo:</strong> <span id="prt_tipo_txt">-</span></p>
                             </div>
                         </div>
+                    </div>
+
+                    <div id="prt_extra_box" class="hidden border border-emerald-200 bg-emerald-50/50 p-2 rounded text-[9.5px]">
+                        <div class="flex justify-between items-center font-bold text-emerald-900 uppercase border-b border-emerald-200 pb-0.5 mb-1 text-[9px]">
+                            <span>Pagamenti Extra</span>
+                            <span id="prt_extra_total">€ 0.00</span>
+                        </div>
+                        <ul id="prt_extra_ul" class="space-y-0.5"></ul>
                     </div>
 
                     <div>
@@ -1006,9 +1110,11 @@
     <script>
         const RAW_SVG_LOGO = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 85" width="340" height="85"><defs><linearGradient id="gR" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#ff2e43"/><stop offset="50%" stop-color="#d61124"/><stop offset="100%" stop-color="#9b000e"/></linearGradient><linearGradient id="gD" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#4a5157"/><stop offset="60%" stop-color="#2a2e33"/><stop offset="100%" stop-color="#15181b"/></linearGradient><linearGradient id="gB" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#003580"/><stop offset="50%" stop-color="#004aad"/><stop offset="100%" stop-color="#0066ff"/></linearGradient><radialGradient id="fG" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#ffffff" stop-opacity="1"/><stop offset="40%" stop-color="#ffffff" stop-opacity="0.8"/><stop offset="100%" stop-color="#ffffff" stop-opacity="0"/></radialGradient></defs><path d="M 12 35 C -5 18, 2 52, 28 68 C 68 84, 180 80, 295 52 C 235 73, 80 78, 32 63 C 14 53, 16 32, 28 36 Z" fill="url(#gB)"/><path d="M 22 35 C 8 24, 10 48, 32 61 C 72 75, 192 70, 305 46 C 245 65, 88 69, 38 56 C 22 48, 24 33, 36 36 Z" fill="url(#gR)"/><polygon points="68,14 88,14 62,68 42,68" fill="url(#gR)"/><circle cx="67" cy="15" r="9" fill="url(#fG)"/><path d="M 67 4 L 67 26 M 56 15 L 78 15 M 59 7 L 75 23 M 59 23 L 75 7" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round"/><polygon points="85,16 122,16 116,26 104,26 87,68 69,68 82,35 74,35 79,26 88,26" fill="url(#gD)"/><polygon points="108,36 132,36 118,68 101,68" fill="url(#gD)" opacity="0.9"/><text x="135" y="58" font-family="'Segoe UI', Arial, sans-serif" font-weight="900" font-style="italic" font-size="38" fill="url(#gB)" letter-spacing="-1">Logistics</text><text x="282" y="58" font-family="'Segoe UI', Arial, sans-serif" font-weight="700" font-style="italic" font-size="19" fill="url(#gB)">srl</text></svg>`;
 
-        let activeUser = null;
+        window.activeUser = window.activeUser || null;
         let currentReportMode = 'professional';
         let reportPhotos = { 1: null, 2: null, 3: null, 4: null };
+        let editingReportId = null;
+        let editingDailyId = null;
         let globalPreReports = [];
         let globalHistoryReports = [];
         let usersCache = [];
@@ -1046,12 +1152,303 @@
             "Consegna manuale d'uso"
         ];
 
+        
+        function compressImageToDataUrl(file, maxDim = 960, quality = 0.72) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        let w = img.width;
+                        let h = img.height;
+                        if (w > maxDim || h > maxDim) {
+                            if (w > h) {
+                                h = Math.round((h * maxDim) / w);
+                                w = maxDim;
+                            } else {
+                                w = Math.round((w * maxDim) / h);
+                                h = maxDim;
+                            }
+                        }
+                        const canvas = document.createElement('canvas');
+                        canvas.width = w;
+                        canvas.height = h;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, w, h);
+                        resolve(canvas.toDataURL('image/jpeg', quality));
+                    };
+                    img.onerror = reject;
+                    img.src = ev.target.result;
+                };
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function normalizeReportPhotos(rawPhotos) {
+            const normalized = { 1: null, 2: null, 3: null, 4: null };
+            if (!rawPhotos || typeof rawPhotos !== 'object') return normalized;
+            [1, 2, 3, 4].forEach(slot => {
+                const item = rawPhotos[slot] || rawPhotos[String(slot)];
+                if (!item) return;
+                if (typeof item === 'string') {
+                    normalized[slot] = { dataUrl: item, caption: '' };
+                } else if (item && item.dataUrl) {
+                    normalized[slot] = { dataUrl: item.dataUrl, caption: item.caption || '' };
+                }
+            });
+            return normalized;
+        }
+
+        function renderReportPhotosUI() {
+            let count = 0;
+            [1, 2, 3, 4].forEach(slot => {
+                const photo = reportPhotos[slot];
+                const imgEl = document.getElementById(`photo-preview-${slot}`);
+                const phEl = document.getElementById(`photo-placeholder-${slot}`);
+                const rmBtn = document.getElementById(`photo-remove-${slot}`);
+                const capEl = document.getElementById(`photo-caption-${slot}`);
+                const cardEl = document.getElementById(`photo-slot-card-${slot}`);
+
+                if (photo && photo.dataUrl) {
+                    count++;
+                    if (imgEl) {
+                        imgEl.src = photo.dataUrl;
+                        imgEl.classList.remove('hidden');
+                    }
+                    if (phEl) phEl.classList.add('hidden');
+                    if (rmBtn) rmBtn.classList.remove('hidden');
+                    if (capEl && capEl.value !== (photo.caption || '')) capEl.value = photo.caption || '';
+                    if (cardEl) cardEl.classList.replace('border-slate-200', 'border-sky-300');
+                } else {
+                    if (imgEl) {
+                        imgEl.removeAttribute('src');
+                        imgEl.classList.add('hidden');
+                    }
+                    if (phEl) phEl.classList.remove('hidden');
+                    if (rmBtn) rmBtn.classList.add('hidden');
+                    if (capEl) capEl.value = '';
+                    if (cardEl) cardEl.classList.replace('border-sky-300', 'border-slate-200');
+                }
+            });
+
+            const badge = document.getElementById('photos-count-badge');
+            if (badge) badge.innerText = `${count} / 4 Foto`;
+            syncPhotosToPrint();
+        }
+
+        function syncPhotosToPrint() {
+            const container = document.getElementById('prt_photos_container');
+            const grid = document.getElementById('prt_photos_grid');
+            if (!container || !grid) return;
+
+            const activePhotos = [1, 2, 3, 4]
+                .map(slot => ({ slot, item: reportPhotos[slot] }))
+                .filter(entry => entry.item && entry.item.dataUrl);
+
+            if (activePhotos.length === 0) {
+                container.classList.add('hidden');
+                grid.innerHTML = '';
+                return;
+            }
+
+            container.classList.remove('hidden');
+            grid.innerHTML = activePhotos.map(({ slot, item }) => {
+                const capText = (item.caption || `Foto ${slot}`).replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                return `
+                    <div class="border border-slate-300 rounded p-1.5 bg-slate-50 text-center break-inside-avoid">
+                        <img src="${item.dataUrl}" alt="${capText}" class="w-full h-36 object-cover rounded border border-slate-200 bg-white">
+                        <div class="text-[8.5px] font-semibold text-slate-700 mt-1 truncate">${capText}</div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function handleReportPhotoUpload(slot, event) {
+            const file = event.target?.files?.[0];
+            if (!file) return;
+            try {
+                const compressed = await compressImageToDataUrl(file, 960, 0.72);
+                const existingCap = document.getElementById(`photo-caption-${slot}`)?.value || '';
+                reportPhotos[slot] = { dataUrl: compressed, caption: existingCap };
+                renderReportPhotosUI();
+                showToast(`Foto ${slot} acquisita e ottimizzata.`, 'success');
+            } catch (err) {
+                showToast('Errore caricamento foto: ' + err.message, 'error');
+            }
+        }
+
+        function updatePhotoCaption(slot, captionText) {
+            if (reportPhotos[slot] && reportPhotos[slot].dataUrl) {
+                reportPhotos[slot].caption = captionText;
+                syncPhotosToPrint();
+            }
+        }
+
+        function removeReportPhoto(slot) {
+            reportPhotos[slot] = null;
+            const input = document.getElementById(`photo-input-${slot}`);
+            if (input) input.value = '';
+            renderReportPhotosUI();
+            showToast(`Foto ${slot} rimossa.`, 'info');
+        }
+
+        function clearAllReportPhotos() {
+            reportPhotos = { 1: null, 2: null, 3: null, 4: null };
+            [1, 2, 3, 4].forEach(slot => {
+                const input = document.getElementById(`photo-input-${slot}`);
+                if (input) input.value = '';
+            });
+            renderReportPhotosUI();
+        }
+
         function formatDateToIT(dateString) {
             if (!dateString) return '-';
             if (dateString.includes('/')) return dateString;
             const parts = dateString.split('-');
             if (parts.length === 3) return `${parts[2]}/${parts[1]}/${parts[0]}`;
             return dateString;
+        }
+
+        
+        let addressVerifyTimer = null;
+        let lastVerifiedAddressState = { raw: '', status: 'idle', message: '', matchedCity: '', suggestedAddress: '' };
+
+        function extractRequestedComune(rawAddr) {
+            const cleaned = (rawAddr || '').trim();
+            if (!cleaned) return '';
+            const afterComma = cleaned.split(',').pop().trim();
+            const cleanPart = afterComma
+                .replace(/ \d{5} /g, '')
+                .replace(/\([A-Z]{2}\)/gi, '')
+                .replace(/ [A-Z]{2} $/g, '')
+                .trim();
+            return cleanPart;
+        }
+
+        function hideAddressSuggestions() {
+            const box = document.getElementById('address-suggestions-box');
+            if (box) box.classList.add('hidden');
+        }
+
+        function setAddressFeedback(type, htmlMsg, candidateAddress = '') {
+            const fb = document.getElementById('address-validation-feedback');
+            if (!fb) return;
+            if (!htmlMsg) {
+                fb.className = 'hidden text-[11px] rounded-xl px-3 py-2 border';
+                fb.innerHTML = '';
+                return;
+            }
+            const styles = {
+                ok: 'bg-emerald-50 border-emerald-200 text-emerald-800',
+                warn: 'bg-amber-50 border-amber-300 text-amber-900',
+                error: 'bg-rose-50 border-rose-300 text-rose-800',
+                info: 'bg-sky-50 border-sky-200 text-sky-800'
+            };
+            fb.className = `text-[11px] rounded-xl px-3 py-2 border flex flex-wrap items-center justify-between gap-2 ${styles[type] || styles.info}`;
+            const fixBtn = candidateAddress
+                ? `<button type="button" onclick="applyVerifiedAddressCandidate('${candidateAddress.replace(/'/g, "\'")}')" class="px-2.5 py-1 bg-slate-900 text-white font-bold rounded-lg text-[10px] shrink-0">Usa: ${candidateAddress.replace(/</g, '&lt;')}</button>`
+                : '';
+            fb.innerHTML = `<span class="flex-1">${htmlMsg}</span>${fixBtn}`;
+        }
+
+        function applyVerifiedAddressCandidate(fullAddr) {
+            const input = document.getElementById('cliente_indirizzo');
+            if (!input) return;
+            input.value = fullAddr;
+            hideAddressSuggestions();
+            syncToPrint();
+            verifyClientAddressMatch(false);
+        }
+
+        function handleAddressInputChange() {
+            syncToPrint();
+            const raw = (document.getElementById('cliente_indirizzo')?.value || '').trim();
+            if (raw.length < 4) {
+                hideAddressSuggestions();
+                setAddressFeedback('idle', '');
+                lastVerifiedAddressState = { raw, status: 'idle', message: '', matchedCity: '', suggestedAddress: '' };
+                return;
+            }
+            clearTimeout(addressVerifyTimer);
+            addressVerifyTimer = setTimeout(() => {
+                verifyClientAddressMatch(false);
+            }, 450);
+        }
+
+        async function verifyClientAddressMatch(showToastWhenDone = false) {
+            const input = document.getElementById('cliente_indirizzo');
+            const raw = (input?.value || '').trim();
+            if (raw.length < 4) {
+                if (showToastWhenDone) showToast('Inserisci prima un indirizzo completo con il comune.', 'info');
+                return { ok: true, status: 'empty' };
+            }
+
+            const requestedComune = extractRequestedComune(raw);
+            setAddressFeedback('info', '<i class="fas fa-circle-notch fa-spin mr-1"></i> Controllo corrispondenza indirizzo e comune...');
+
+            try {
+                const url = `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&countrycodes=it&limit=5&q=${encodeURIComponent(raw)}`;
+                const resp = await fetch(url, { headers: { 'Accept': 'application/json' } });
+                if (!resp.ok) throw new Error('Servizio mappe non raggiungibile');
+                const results = await resp.json();
+
+                const sugBox = document.getElementById('address-suggestions-box');
+                if (sugBox && Array.isArray(results) && results.length > 0 && document.activeElement === input) {
+                    sugBox.innerHTML = results.map(r => {
+                        const a = r.address || {};
+                        const city = a.city || a.town || a.village || a.municipality || '';
+                        const road = a.road || a.pedestrian || a.residential || '';
+                        const house = a.house_number || '';
+                        const compact = [road && house ? `${road} ${house}` : road, city, a.postcode].filter(Boolean).join(', ') || r.display_name;
+                        return `<button type="button" onmousedown="applyVerifiedAddressCandidate('${compact.replace(/'/g, "\'")}')" class="w-full text-left px-3 py-2 hover:bg-sky-50 flex flex-col gap-0.5">
+                            <span class="font-bold text-slate-800">${compact}</span>
+                            <span class="text-[10px] text-slate-400 truncate">${r.display_name}</span>
+                        </button>`;
+                    }).join('');
+                    sugBox.classList.remove('hidden');
+                } else if (sugBox) {
+                    sugBox.classList.add('hidden');
+                }
+
+                if (!Array.isArray(results) || results.length === 0) {
+                    lastVerifiedAddressState = { raw, status: 'warn', message: 'Indirizzo non trovato sulla mappa. Controlla via, civico e comune.', matchedCity: '', suggestedAddress: '' };
+                    setAddressFeedback('warn', '<i class="fas fa-triangle-exclamation mr-1"></i> Indirizzo non trovato sulla mappa. Verifica che via, civico e comune siano scritti correttamente.');
+                    if (showToastWhenDone) showToast('Indirizzo non trovato sulla mappa.', 'info');
+                    return { ok: true, status: 'warn' };
+                }
+
+                const top = results[0];
+                const addrObj = top.address || {};
+                const detectedCity = (addrObj.city || addrObj.town || addrObj.village || addrObj.municipality || addrObj.county || '').trim();
+                const road = addrObj.road || addrObj.pedestrian || '';
+                const house = addrObj.house_number || '';
+                const normalizedCandidate = [road && house ? `${road} ${house}` : road, detectedCity, addrObj.postcode].filter(Boolean).join(', ') || top.display_name;
+
+                if (requestedComune && detectedCity) {
+                    const normReq = requestedComune.toLowerCase();
+                    const normDet = detectedCity.toLowerCase();
+                    const sameCity = normDet.includes(normReq) || normReq.includes(normDet);
+
+                    if (!sameCity) {
+                        const msg = `Attenzione: hai scritto "<strong>${requestedComune}</strong>", ma sulla mappa questo indirizzo ricade in "<strong>${detectedCity}</strong>".`;
+                        lastVerifiedAddressState = { raw, status: 'mismatch', message: msg, matchedCity: detectedCity, suggestedAddress: normalizedCandidate };
+                        setAddressFeedback('error', `<i class="fas fa-circle-xmark mr-1"></i> ${msg}`, normalizedCandidate);
+                        if (showToastWhenDone) showToast(`Comune diverso rilevato: ${detectedCity}`, 'error');
+                        return { ok: false, status: 'mismatch', message: `L'indirizzo corrisponde a ${detectedCity}, non a ${requestedComune}.` };
+                    }
+                }
+
+                const okMsg = `<i class="fas fa-circle-check mr-1"></i> Indirizzo verificato: <strong>${normalizedCandidate}</strong>`;
+                lastVerifiedAddressState = { raw, status: 'ok', message: okMsg, matchedCity: detectedCity, suggestedAddress: normalizedCandidate };
+                setAddressFeedback('ok', okMsg);
+                if (showToastWhenDone) showToast(`Indirizzo confermato su ${detectedCity || 'mappa'}.`, 'success');
+                return { ok: true, status: 'ok' };
+            } catch (_) {
+                lastVerifiedAddressState = { raw, status: 'unknown', message: '', matchedCity: '', suggestedAddress: '' };
+                setAddressFeedback('info', '<i class="fas fa-info-circle mr-1"></i> Verifica mappa non disponibile al momento; il salvataggio resta consentito.');
+                return { ok: true, status: 'unknown' };
+            }
         }
 
         function updateMobileContactLinks() {
@@ -1084,6 +1481,7 @@
             const draft = {
                 doc_num: document.getElementById('doc_num')?.value || '',
                 doc_date: document.getElementById('doc_date')?.value || '',
+                doc_time: document.getElementById('doc_time')?.value || '',
                 tipo_intervento: document.getElementById('tipo_intervento')?.value || '',
                 cliente_nome: document.getElementById('cliente_nome')?.value || '',
                 cliente_indirizzo: document.getElementById('cliente_indirizzo')?.value || '',
@@ -1092,7 +1490,16 @@
                 cliente_tel: document.getElementById('cliente_tel')?.value || '',
                 referente_loco: document.getElementById('referente_loco')?.value || '',
                 note_logistiche: document.getElementById('note_logistiche')?.value || '',
+                rivenditore: document.getElementById('rivenditore')?.value || '',
+                num_scontrino: document.getElementById('num_scontrino')?.value || '',
+                totale_acquisto: document.getElementById('totale_acquisto')?.value || '',
+                note_operative_admin: document.getElementById('note_operative_admin')?.value || '',
                 relazione_tecnica: document.getElementById('relazione_tecnica')?.value || '',
+                extraRows: Array.from(document.querySelectorAll('#extra-table-body tr')).map(tr => ({
+                    desc: tr.querySelector('.extra-desc')?.value || '',
+                    price: tr.querySelector('.extra-price')?.value || '0.00',
+                    mode: tr.querySelector('.extra-mode')?.value || 'Contanti'
+                })),
                 mode: currentReportMode
             };
             try { localStorage.setItem('ilt_mobile_draft', JSON.stringify(draft)); } catch (_) {}
@@ -1106,6 +1513,7 @@
                 const map = {
                     doc_num: d.doc_num,
                     doc_date: d.doc_date,
+                    doc_time: d.doc_time,
                     cliente_nome: d.cliente_nome,
                     cliente_indirizzo: d.cliente_indirizzo,
                     cliente_cf: d.cliente_cf,
@@ -1113,8 +1521,19 @@
                     cliente_tel: d.cliente_tel,
                     referente_loco: d.referente_loco,
                     note_logistiche: d.note_logistiche,
+                    rivenditore: d.rivenditore,
+                    num_scontrino: d.num_scontrino,
+                    totale_acquisto: d.totale_acquisto,
+                    note_operative_admin: d.note_operative_admin,
                     relazione_tecnica: d.relazione_tecnica
                 };
+                if (Array.isArray(d.extraRows) && d.extraRows.length > 0) {
+                    const extraBody = document.getElementById('extra-table-body');
+                    if (extraBody) {
+                        extraBody.innerHTML = '';
+                        d.extraRows.forEach(r => addExtraRow(r));
+                    }
+                }
                 Object.entries(map).forEach(([id, val]) => {
                     const el = document.getElementById(id);
                     if (el && val) el.value = val;
@@ -1157,7 +1576,14 @@
                 if (containerParametri) containerParametri.classList.add('hidden');
                 if (fgasPrintBox) fgasPrintBox.classList.add('hidden');
 
-                tipoInterventoSelect.innerHTML = `<option>Consegna Base</option><option>Consegna e incasso</option><option>Ritiro Raee</option>`;
+                tipoInterventoSelect.innerHTML = `
+                    <option>Consegna Base</option>
+                    <option>Consegna e incasso</option>
+                    <option>Consegna espressa</option>
+                    <option>Consegna prioritaria</option>
+                    <option>Ritiro RAEE</option>
+                    <option>Rendi & Prendi</option>
+                    <option>Consegna weekend</option>`;
             } else if (mode === 'caldaia') {
                 if (titleBadge) titleBadge.innerText = "MODALITÀ: CALDAIA";
                 if (section2Title) section2Title.innerText = "2. Censimento Caldaia";
@@ -1195,6 +1621,15 @@
                     <option>Ricerca Perdita & Ricarica F-GAS</option>`;
             }
 
+            const timeEl = document.getElementById('doc_time');
+            if (timeEl) {
+                if (mode === 'base') {
+                    timeEl.classList.add('hidden');
+                } else {
+                    timeEl.classList.remove('hidden');
+                    if (!timeEl.value) timeEl.value = '09:00';
+                }
+            }
             document.getElementById('assets-table-body').innerHTML = '';
             renderTableHeader();
             renderChecklist();
@@ -1203,8 +1638,8 @@
         }
 
         function applyRolePermissions() {
-            if (!activeUser) return;
-            const isAdmin = activeUser.role === 'admin';
+            if (!window.activeUser) return;
+            const isAdmin = window.activeUser.role === 'admin';
 
             document.getElementById('admin-assignment-box').classList.toggle('hidden', !isAdmin);
             document.getElementById('admin-tech-management-box').classList.toggle('hidden', !isAdmin);
@@ -1216,7 +1651,7 @@
             } else {
                 const sel = document.getElementById('assigned_technician_select');
                 if (sel) {
-                    sel.innerHTML = `<option value="${activeUser.uid}">${activeUser.name || activeUser.email} (TECNICO)</option>`;
+                    sel.innerHTML = `<option value="${window.activeUser.uid}">${window.activeUser.name || window.activeUser.email} (TECNICO)</option>`;
                 }
             }
             switchTab('assigned-tasks');
@@ -1226,7 +1661,7 @@
             const headerTr = document.getElementById('assets-table-header');
             if (!headerTr) return;
             if (currentReportMode === 'base') {
-                headerTr.innerHTML = `<th class="p-2.5">Tipologia</th><th class="p-2.5">Modello</th><th class="p-2.5 w-16">Q.tà</th><th class="p-2.5">Matricola</th><th class="p-2.5">Destinazione</th><th class="p-1 text-center w-8"></th>`;
+                headerTr.innerHTML = `<th class="p-2.5">Tipologia</th><th class="p-2.5">Modello</th><th class="p-2.5 w-16">Q.tà</th><th class="p-2.5">Matricola</th><th class="p-2.5">Ubicazione Merce</th><th class="p-1 text-center w-8"></th>`;
             } else if (currentReportMode === 'caldaia') {
                 headerTr.innerHTML = `<th class="p-2.5">Marca</th><th class="p-2.5">Modello</th><th class="p-2.5">kW</th><th class="p-2.5">Gas</th><th class="p-2.5">Matricola S/N</th><th class="p-2.5">Note</th><th class="p-2.5">Locale</th><th class="p-1 text-center w-8"></th>`;
             } else {
@@ -1319,7 +1754,7 @@
         async function logoutUser() {
             try {
                 await window.FB.signOut(window.FB.auth);
-                activeUser = null;
+                window.activeUser = null;
                 document.getElementById('login-modal').classList.remove('hidden');
                 document.getElementById('user-session-badge').classList.add('hidden');
             } catch (error) {
@@ -1328,7 +1763,7 @@
         }
 
         function applyUserSession() {
-            if (!activeUser) return;
+            if (!window.activeUser) return;
             document.getElementById('login-modal').classList.add('hidden');
             updateUserBadge();
             applyRolePermissions();
@@ -1337,23 +1772,23 @@
         }
 
         function updateUserBadge() {
-            if (!activeUser) return;
+            if (!window.activeUser) return;
             document.getElementById('user-session-badge').classList.remove('hidden');
-            document.getElementById('user-name-display').innerText = activeUser.name || activeUser.email;
+            document.getElementById('user-name-display').innerText = window.activeUser.name || window.activeUser.email;
             const rBadge = document.getElementById('user-role-badge');
-            if (activeUser.role === 'admin') {
+            if (window.activeUser.role === 'admin') {
                 rBadge.innerText = 'Admin';
                 rBadge.className = 'px-1.5 py-0.5 rounded text-[9px] font-black uppercase bg-rose-600 text-white';
             } else {
                 rBadge.innerText = 'Tecnico';
             }
-            document.getElementById('nome_tecnico').value = activeUser.name || '';
+            document.getElementById('nome_tecnico').value = window.activeUser.name || '';
             syncToPrint();
         }
 
         async function handleCreateUser(e) {
             e.preventDefault();
-            if (!activeUser || activeUser.role !== 'admin') {
+            if (!window.activeUser || window.activeUser.role !== 'admin') {
                 showToast('Solo gli amministratori possono registrare operatori.', 'error');
                 return;
             }
@@ -1374,7 +1809,7 @@
         }
 
         async function loadUsersData() {
-            if (!activeUser || activeUser.role !== 'admin') return;
+            if (!window.activeUser || window.activeUser.role !== 'admin') return;
             try {
                 const querySnapshot = await window.FB.getDocs(window.FB.collection(window.FB.db, "users"));
                 usersCache = [];
@@ -1418,29 +1853,73 @@
             const techObj = usersCache.find(u => u.uid === techUid);
             if (!techObj) { showToast('Seleziona un incaricato valido.', 'error'); return; }
 
+            const checklistStates = Array.from(document.querySelectorAll('#checklist-container input[type="checkbox"]')).map(cb => cb.checked);
+            const extraRows = Array.from(document.querySelectorAll('#extra-table-body tr')).map(tr => ({
+                desc: tr.querySelector('.extra-desc')?.value?.trim() || '',
+                price: tr.querySelector('.extra-price')?.value || '0.00',
+                mode: tr.querySelector('.extra-mode')?.value || 'Contanti'
+            }));
+            const extraSum = extraRows.reduce((acc, row) => acc + (parseFloat(row.price) || 0), 0);
+
             const prereportData = {
-                doc_num: document.getElementById('doc_num').value,
-                doc_date: document.getElementById('doc_date').value,
+                doc_num: document.getElementById('doc_num')?.value || '',
+                doc_date: document.getElementById('doc_date')?.value || '',
+                doc_time: (currentReportMode === 'base') ? '' : (document.getElementById('doc_time')?.value || '09:00'),
+                priority_order: (globalPreReports.filter(p => (p.status || 'assegnato') !== 'completato').length + 1),
+                mode: currentReportMode || 'professional',
                 assigned_uid: techUid,
-                assigned_name: techObj.name,
-                created_by: activeUser.uid,
+                assigned_name: techObj.name || techObj.email || '',
+                created_by: window.activeUser?.uid || '',
                 created_at: new Date().toISOString(),
-                cliente_nome: document.getElementById('cliente_nome').value,
-                cliente_indirizzo: document.getElementById('cliente_indirizzo').value,
-                cliente_cf: document.getElementById('cliente_cf').value,
-                cliente_email: document.getElementById('cliente_email').value,
-                cliente_tel: document.getElementById('cliente_tel').value,
-                tipo_intervento: document.getElementById('tipo_intervento').value,
+                cliente_nome: document.getElementById('cliente_nome')?.value || '',
+                cliente_indirizzo: document.getElementById('cliente_indirizzo')?.value || '',
+                cliente_cf: document.getElementById('cliente_cf')?.value || '',
+                cliente_email: document.getElementById('cliente_email')?.value || '',
+                cliente_tel: document.getElementById('cliente_tel')?.value || '',
+                referente_loco: document.getElementById('referente_loco')?.value || '',
+                note_logistiche: document.getElementById('note_logistiche')?.value || '',
+                note_operative_admin: document.getElementById('note_operative_admin')?.value || '',
+                rivenditore: document.getElementById('rivenditore')?.value || '',
+                num_scontrino: document.getElementById('num_scontrino')?.value || '',
+                totale_acquisto: document.getElementById('totale_acquisto')?.value || '',
+                tipo_intervento: document.getElementById('tipo_intervento')?.value || '',
                 assets: getAssetsData(),
-                relazione: document.getElementById('relazione_tecnica').value,
-                photos: reportPhotos,
+                note_operative_admin: document.getElementById('note_operative_admin')?.value || '',
+                relazione: document.getElementById('relazione_tecnica')?.value || '',
+                extraRows: extraRows,
+                extraTotal: document.getElementById('extra_total_badge')?.innerText || ('€ ' + extraSum.toFixed(2)),
+                checklistStates: checklistStates,
+                fgas: {
+                    azoto: document.getElementById('fgas_azoto')?.value || '',
+                    vuoto: document.getElementById('fgas_vuoto')?.value || '',
+                    tipo_gas: document.getElementById('fgas_tipo_gas')?.value || '',
+                    kg_carica: document.getElementById('fgas_kg_carica')?.value || '',
+                    co2_eq: document.getElementById('fgas_co2_eq')?.value || '',
+                    ampere: document.getElementById('fgas_ampere')?.value || '',
+                    patentino: document.getElementById('fgas_patentino')?.value || '',
+                    condensa: document.getElementById('fgas_condensa')?.value || ''
+                },
+                term: {
+                    tenuta_gas: document.getElementById('term_tenuta_gas')?.value || '',
+                    tipo_gas: document.getElementById('term_tipo_gas')?.value || '',
+                    pressione_idr: document.getElementById('term_pressione_idr')?.value || '',
+                    tiraggio: document.getElementById('term_tiraggio')?.value || ''
+                },
+                photos: normalizeReportPhotos(reportPhotos),
                 status: 'assegnato'
             };
 
+            const addrCheckPre = await verifyClientAddressMatch(false);
+            if (!addrCheckPre.ok) {
+                const proceed = confirm(addrCheckPre.message + '\n\nVuoi salvare comunque questo indirizzo?');
+                if (!proceed) return;
+            }
             try {
                 await window.FB.addDoc(window.FB.collection(window.FB.db, "prereports"), prereportData);
                 showToast("Incarico salvato!", 'success');
                 try { localStorage.removeItem('ilt_mobile_draft'); } catch (_) {}
+                editingReportId = null;
+                editingDailyId = null;
                 resetForm();
                 switchTab('assigned-tasks');
             } catch (e) {
@@ -1458,7 +1937,7 @@
         }
 
         async function deletePreReportCloud(id) {
-            if (!activeUser || activeUser.role !== 'admin') {
+            if (!window.activeUser || window.activeUser.role !== 'admin') {
                 showToast('Solo gli amministratori possono eliminare gli incarichi.', 'error');
                 return;
             }
@@ -1482,6 +1961,7 @@
             const reportData = {
                 num: document.getElementById('doc_num')?.value || '',
                 date: document.getElementById('doc_date')?.value || '',
+                time: (currentReportMode === 'base') ? '' : (document.getElementById('doc_time')?.value || ''),
                 cliente: document.getElementById('cliente_nome')?.value || 'Cliente',
                 cliente_indirizzo: document.getElementById('cliente_indirizzo')?.value || '',
                 cliente_cf: document.getElementById('cliente_cf')?.value || '',
@@ -1489,13 +1969,17 @@
                 cliente_tel: document.getElementById('cliente_tel')?.value || '',
                 referente_loco: document.getElementById('referente_loco')?.value || '',
                 note_logistiche: document.getElementById('note_logistiche')?.value || '',
+                rivenditore: document.getElementById('rivenditore')?.value || '',
+                num_scontrino: document.getElementById('num_scontrino')?.value || '',
+                totale_acquisto: document.getElementById('totale_acquisto')?.value || '',
                 tipo: document.getElementById('tipo_intervento')?.value || '',
                 mode: currentReportMode || 'professional',
                 assets: getAssetsData(),
                 relazione: document.getElementById('relazione_tecnica')?.value || '',
                 extraRows: extraRows,
                 extraTotal: document.getElementById('extra_total_badge')?.innerText || '€ 0.00',
-                tecnico: document.getElementById('nome_tecnico')?.value || (activeUser ? activeUser.name : 'Operatore'),
+                photos: normalizeReportPhotos(reportPhotos),
+                tecnico: document.getElementById('nome_tecnico')?.value || (window.activeUser ? window.activeUser.name : 'Operatore'),
                 checklistStates: checklistStates,
                 fgas: {
                     azoto: document.getElementById('fgas_azoto')?.value || '',
@@ -1516,8 +2000,20 @@
                 created_at: new Date().toISOString()
             };
 
+            const addrCheckRep = await verifyClientAddressMatch(false);
+            if (!addrCheckRep.ok) {
+                const proceed = confirm(addrCheckRep.message + '\n\nVuoi salvare comunque questo indirizzo?');
+                if (!proceed) return;
+            }
             try {
-                await window.FB.addDoc(window.FB.collection(window.FB.db, "reports"), reportData);
+                if (editingReportId) {
+                    await window.FB.updateDoc(window.FB.doc(window.FB.db, "reports", editingReportId), reportData);
+                    editingReportId = null;
+                    showToast("Report aggiornato nello Storico!", "success");
+                } else {
+                    await window.FB.addDoc(window.FB.collection(window.FB.db, "reports"), reportData);
+                    showToast("Report salvato nello Storico!", "success");
+                }
                 if (reportData.num) {
                     const matchedPre = globalPreReports.find(p => p.doc_num === reportData.num);
                     if (matchedPre && matchedPre.id) {
@@ -1526,7 +2022,6 @@
                         } catch (_) {}
                     }
                 }
-                showToast("Report salvato nello Storico!", "success");
                 try { localStorage.removeItem('ilt_mobile_draft'); } catch (_) {}
                 resetForm();
                 switchTab('history');
@@ -1571,7 +2066,7 @@
         }
 
         async function deleteReportCloud(id) {
-            if (!activeUser || activeUser.role !== 'admin') {
+            if (!window.activeUser || window.activeUser.role !== 'admin') {
                 showToast('Accesso negato: solo gli amministratori possono eliminare i report.', 'error');
                 return;
             }
@@ -1585,12 +2080,76 @@
             }
         }
 
-        function loadAssignedTasks() {
-            let tasks = [...globalPreReports];
-            if (activeUser && activeUser.role === 'tecnico') {
-                tasks = globalPreReports.filter(p => p.assigned_uid === activeUser.uid);
+        function getOrderedActiveTasks() {
+            let tasks = globalPreReports.filter(p => (p.status || 'assegnato') !== 'completato');
+            if (window.activeUser && window.activeUser.role === 'tecnico') {
+                tasks = tasks.filter(p => p.assigned_uid === window.activeUser.uid);
             }
+            return [...tasks].sort((a, b) => {
+                const ordA = typeof a.priority_order === 'number' ? a.priority_order : 9999;
+                const ordB = typeof b.priority_order === 'number' ? b.priority_order : 9999;
+                if (ordA !== ordB) return ordA - ordB;
+                const dateA = `${a.doc_date || ''} ${a.doc_time || ''}`.trim();
+                const dateB = `${b.doc_date || ''} ${b.doc_time || ''}`.trim();
+                if (dateA && dateB && dateA !== dateB) return dateA.localeCompare(dateB);
+                return (a.created_at || '').localeCompare(b.created_at || '');
+            });
+        }
 
+        async function moveTaskPriority(taskId, direction) {
+            const ordered = getOrderedActiveTasks();
+            const idx = ordered.findIndex(t => t.id === taskId);
+            if (idx === -1) return;
+            const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
+            if (targetIdx < 0 || targetIdx >= ordered.length) return;
+
+            const updated = [...ordered];
+            const [moved] = updated.splice(idx, 1);
+            updated.splice(targetIdx, 0, moved);
+
+            updated.forEach((t, i) => {
+                t.priority_order = i + 1;
+            });
+
+            renderOptimizedTasksOrder(updated, 'Ordine sequenza interventi aggiornato manualmente');
+            showToast(targetIdx === 0 ? 'Impostato come primo intervento!' : 'Sequenza incarichi aggiornata.', 'info');
+
+            try {
+                await Promise.all(updated.map((t, i) =>
+                    window.FB.updateDoc(window.FB.doc(window.FB.db, "prereports", t.id), { priority_order: i + 1 })
+                ));
+            } catch (_) {}
+        }
+
+        async function sortTasksByScheduledTime() {
+            const ordered = getOrderedActiveTasks().sort((a, b) => {
+                const slotA = `${a.doc_date || '9999-99-99'} ${a.doc_time || '99:99'}`;
+                const slotB = `${b.doc_date || '9999-99-99'} ${b.doc_time || '99:99'}`;
+                return slotA.localeCompare(slotB);
+            });
+            ordered.forEach((t, i) => { t.priority_order = i + 1; });
+            renderOptimizedTasksOrder(ordered, 'Incarichi ordinati per data e orario programmato');
+            showToast('Incarichi ordinati per data e ora.', 'success');
+            try {
+                await Promise.all(ordered.map((t, i) =>
+                    window.FB.updateDoc(window.FB.doc(window.FB.db, "prereports", t.id), { priority_order: i + 1 })
+                ));
+            } catch (_) {}
+        }
+
+        async function resetManualTaskOrder() {
+            const ordered = getOrderedActiveTasks().sort((a, b) => (a.created_at || '').localeCompare(b.created_at || ''));
+            ordered.forEach((t, i) => { t.priority_order = i + 1; });
+            renderOptimizedTasksOrder(ordered, 'Ordine reimpostato per data di assegnazione');
+            try {
+                await Promise.all(ordered.map((t, i) =>
+                    window.FB.updateDoc(window.FB.doc(window.FB.db, "prereports", t.id), { priority_order: i + 1 })
+                ));
+            } catch (_) {}
+        }
+
+        function loadAssignedTasks() {
+            const tasks = getOrderedActiveTasks();
             const badge = document.getElementById('pending-tasks-badge');
             const countTag = document.getElementById('tasks-count-tag');
             if (badge) badge.innerText = tasks.length;
@@ -1605,45 +2164,7 @@
                 return;
             }
 
-            tasks.forEach(t => {
-                const currentStatus = t.status || 'assegnato';
-                const card = document.createElement('div');
-                card.className = "p-4 space-y-3 hover:bg-slate-50/60 transition";
-
-                let statusBadge = '<span class="bg-amber-100 text-amber-800 text-[10px] font-bold px-2 py-0.5 rounded-md uppercase">Programmato</span>';
-                if (currentStatus === 'in_viaggio') statusBadge = '<span class="bg-sky-100 text-sky-800 text-[10px] font-bold px-2 py-0.5 rounded-md uppercase">In Viaggio</span>';
-                if (currentStatus === 'in_lavorazione') statusBadge = '<span class="bg-purple-100 text-purple-800 text-[10px] font-bold px-2 py-0.5 rounded-md uppercase">Sul Posto</span>';
-
-                const mapHref = t.cliente_indirizzo ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(t.cliente_indirizzo)}` : '';
-                const telHref = t.cliente_tel ? `tel:${t.cliente_tel.replace(/[^+\d]/g, '')}` : '';
-
-                card.innerHTML = `
-                    <div class="flex items-center justify-between">
-                        <span class="font-mono font-bold text-iltRed text-xs">${t.doc_num}</span>
-                        ${statusBadge}
-                    </div>
-                    <div class="space-y-1">
-                        <h4 class="font-extrabold text-slate-800 text-xs">${t.cliente_nome}</h4>
-                        <p class="text-[11px] text-slate-500 flex items-center gap-1"><i class="fas fa-location-dot text-rose-500"></i> ${t.cliente_indirizzo || 'N/D'}</p>
-                        <p class="text-[11px] text-slate-400"><i class="fas fa-tools text-slate-400 mr-1"></i> ${t.tipo_intervento}</p>
-                        <div class="flex flex-wrap gap-2 pt-1">
-                            ${mapHref ? `<a href="${mapHref}" target="_blank" rel="noopener" class="text-[11px] font-bold text-sky-600 bg-sky-50 px-2.5 py-1 rounded-lg"><i class="fas fa-map"></i> Mappa</a>` : ''}
-                            ${telHref ? `<a href="${telHref}" class="text-[11px] font-bold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-lg"><i class="fas fa-phone"></i> Chiama</a>` : ''}
-                        </div>
-                    </div>
-                    <div class="flex items-center justify-between pt-2 border-t border-slate-100 gap-2">
-                        <span class="text-[11px] text-slate-400 font-medium truncate"><i class="fas fa-user-circle mr-1"></i> ${t.assigned_name || '-'}</span>
-                        <div class="flex items-center gap-1.5 shrink-0">
-                            <button onclick="openTrackingModal('${t.id}')" class="h-9 w-9 bg-slate-100 text-slate-600 rounded-xl flex items-center justify-center"><i class="fas fa-route text-xs"></i></button>
-                            ${currentStatus === 'assegnato' && activeUser.role !== 'admin' ? `<button onclick="updateTaskStatus('${t.id}', 'in_viaggio')" class="h-9 px-3 bg-sky-600 text-white font-bold rounded-xl text-xs">Parti</button>` : ''}
-                            ${currentStatus === 'in_viaggio' && activeUser.role !== 'admin' ? `<button onclick="updateTaskStatus('${t.id}', 'in_lavorazione')" class="h-9 px-3 bg-amber-500 text-slate-900 font-bold rounded-xl text-xs">Sul Posto</button>` : ''}
-                            <button onclick="openPreReportForCompletion('${t.id}')" class="h-9 px-3 bg-emerald-600 text-white font-bold rounded-xl text-xs flex items-center gap-1"><i class="fas fa-edit"></i> Compila</button>
-                            ${activeUser.role === 'admin' ? `<button onclick="deletePreReportCloud('${t.id}')" class="h-9 w-9 bg-rose-50 text-rose-600 rounded-xl flex items-center justify-center"><i class="fas fa-trash text-xs"></i></button>` : ''}
-                        </div>
-                    </div>
-                `;
-                mobileList.appendChild(card);
-            });
+            renderOptimizedTasksOrder(tasks, '');
         }
 
         function openTrackingModal(id) {
@@ -1707,21 +2228,49 @@
             const item = globalPreReports.find(p => p.id === id);
             if (!item) return;
             const tipoLower = (item.tipo_intervento || '').toLowerCase();
-            let mode = 'professional';
-            if (tipoLower.includes('caldaia') || tipoLower.includes('termico') || tipoLower.includes('gas') || tipoLower.includes('fumi')) {
-                mode = 'caldaia';
-            } else if (tipoLower.includes('base') || tipoLower.includes('incasso') || tipoLower.includes('raee')) {
-                mode = 'base';
+            let mode = item.mode || 'professional';
+            if (!item.mode) {
+                if (tipoLower.includes('caldaia') || tipoLower.includes('termico') || tipoLower.includes('gas') || tipoLower.includes('fumi')) {
+                    mode = 'caldaia';
+                } else if (
+                    tipoLower.includes('base') ||
+                    tipoLower.includes('incasso') ||
+                    tipoLower.includes('raee') ||
+                    tipoLower.includes('consegna') ||
+                    tipoLower.includes('rendi') ||
+                    tipoLower.includes('weekend')
+                ) {
+                    mode = 'base';
+                }
             }
             preparePreReport(mode);
+            editingReportId = null;
+            editingDailyId = null;
 
-            document.getElementById('doc_num').value = item.doc_num || '';
-            document.getElementById('doc_date').value = item.doc_date || '';
-            document.getElementById('cliente_nome').value = item.cliente_nome || '';
-            document.getElementById('cliente_indirizzo').value = item.cliente_indirizzo || '';
-            document.getElementById('cliente_cf').value = item.cliente_cf || '';
-            document.getElementById('cliente_email').value = item.cliente_email || '';
-            document.getElementById('cliente_tel').value = item.cliente_tel || '';
+            const setFieldVal = (fieldId, val) => {
+                const el = document.getElementById(fieldId);
+                if (el && val !== undefined && val !== null) el.value = val;
+            };
+
+            setFieldVal('doc_num', item.doc_num || '');
+            setFieldVal('doc_date', item.doc_date || '');
+            setFieldVal('doc_time', item.doc_time || (mode === 'base' ? '' : '09:00'));
+            setFieldVal('cliente_nome', item.cliente_nome || '');
+            setFieldVal('cliente_indirizzo', item.cliente_indirizzo || '');
+            setFieldVal('cliente_cf', item.cliente_cf || '');
+            setFieldVal('cliente_email', item.cliente_email || '');
+            setFieldVal('cliente_tel', item.cliente_tel || '');
+            setFieldVal('referente_loco', item.referente_loco || '');
+            setFieldVal('note_logistiche', item.note_logistiche || '');
+            setFieldVal('note_operative_admin', item.note_operative_admin || '');
+            setFieldVal('rivenditore', item.rivenditore || '');
+            setFieldVal('num_scontrino', item.num_scontrino || '');
+            setFieldVal('totale_acquisto', item.totale_acquisto || '');
+            setFieldVal('relazione_tecnica', item.relazione || '');
+            if (window.activeUser && window.activeUser.name) {
+                setFieldVal('nome_tecnico', window.activeUser.name);
+            }
+
             if (item.tipo_intervento) {
                 const sel = document.getElementById('tipo_intervento');
                 const exists = Array.from(sel.options).some(o => o.value === item.tipo_intervento || o.text === item.tipo_intervento);
@@ -1733,7 +2282,8 @@
                 }
                 sel.value = item.tipo_intervento;
             }
-            document.getElementById('relazione_tecnica').value = item.relazione || '';
+            reportPhotos = normalizeReportPhotos(item.photos);
+            renderReportPhotosUI();
 
             const assetsBody = document.getElementById('assets-table-body');
             assetsBody.innerHTML = '';
@@ -1742,8 +2292,47 @@
             } else {
                 addAssetRow();
             }
+
+            const extraBody = document.getElementById('extra-table-body');
+            if (extraBody) {
+                extraBody.innerHTML = '';
+                if (Array.isArray(item.extraRows) && item.extraRows.length > 0) {
+                    item.extraRows.forEach(r => addExtraRow(r));
+                } else {
+                    addExtraRow();
+                }
+            }
+
+            if (item.fgas) {
+                setFieldVal('fgas_azoto', item.fgas.azoto);
+                setFieldVal('fgas_vuoto', item.fgas.vuoto);
+                setFieldVal('fgas_tipo_gas', item.fgas.tipo_gas);
+                setFieldVal('fgas_kg_carica', item.fgas.kg_carica);
+                setFieldVal('fgas_ampere', item.fgas.ampere);
+                setFieldVal('fgas_patentino', item.fgas.patentino);
+                setFieldVal('fgas_condensa', item.fgas.condensa);
+                calcolaCO2Eq();
+            }
+
+            if (item.term) {
+                setFieldVal('term_tenuta_gas', item.term.tenuta_gas);
+                setFieldVal('term_tipo_gas', item.term.tipo_gas);
+                setFieldVal('term_pressione_idr', item.term.pressione_idr);
+                setFieldVal('term_tiraggio', item.term.tiraggio);
+            }
+
+            if (Array.isArray(item.checklistStates)) {
+                const boxes = document.querySelectorAll('#checklist-container input[type="checkbox"]');
+                boxes.forEach((cb, idx) => {
+                    if (idx < item.checklistStates.length) {
+                        cb.checked = Boolean(item.checklistStates[idx]);
+                    }
+                });
+            }
+
             switchTab('new-report', true, mode);
             syncToPrint();
+            showToast('Dati dell’incarico caricati nel report.', 'info');
         }
 
         function addAssetRow(data = {}) {
@@ -1758,7 +2347,7 @@
                     <td class="p-1.5"><input type="text" value="${data.modello || ''}" placeholder="Modello" class="asset-modello w-full h-10 p-2 border border-slate-200 rounded-lg text-xs outline-none focus:ring-1 focus:ring-sky-500" oninput="syncToPrint()"></td>
                     <td class="p-1.5"><input type="text" value="${data.potenza || '1'}" placeholder="Q.tà" class="asset-potenza w-full h-10 p-2 border border-slate-200 rounded-lg text-xs text-center font-bold outline-none focus:ring-1 focus:ring-sky-500" oninput="syncToPrint()"></td>
                     <td class="p-1.5"><input type="text" value="${data.gas || ''}" placeholder="Matricola" class="asset-gas w-full h-10 p-2 border border-slate-200 rounded-lg text-xs font-mono outline-none focus:ring-1 focus:ring-sky-500" oninput="syncToPrint()"></td>
-                    <td class="p-1.5"><input type="text" value="${data.ubicazione || ''}" placeholder="Destinazione" class="asset-ubicazione w-full h-10 p-2 border border-slate-200 rounded-lg text-xs outline-none focus:ring-1 focus:ring-sky-500" oninput="syncToPrint()"></td>
+                    <td class="p-1.5"><input type="text" value="${data.ubicazione || ''}" placeholder="Ubicazione Merce" class="asset-ubicazione w-full h-10 p-2 border border-slate-200 rounded-lg text-xs outline-none focus:ring-1 focus:ring-sky-500" oninput="syncToPrint()"></td>
                     <td class="p-1.5 text-center"><button type="button" onclick="this.closest('tr').remove(); syncToPrint();" class="text-rose-500 hover:text-rose-700 p-2"><i class="fas fa-trash-can"></i></button></td>
                 `;
             } else if (currentReportMode === 'caldaia') {
@@ -1834,7 +2423,7 @@
         function exportDailyReportPDF() {
             const date = document.getElementById('daily_report_date').value;
             const formattedDate = formatDateToIT(date);
-            const operator = activeUser ? activeUser.name : 'Operatore';
+            const operator = window.activeUser ? window.activeUser.name : 'Operatore';
             const team = document.getElementById('daily_team_mates').value || '-';
             const plate = document.getElementById('daily_vehicle_plate').value || '-';
 
@@ -1973,11 +2562,43 @@
             saveDraftToLocal();
 
             document.getElementById('prt_doc_num').innerText = getVal('doc_num') || '-';
-            document.getElementById('prt_doc_date').innerText = 'Data: ' + formatDateToIT(getVal('doc_date'));
+            const docDateIt = formatDateToIT(getVal('doc_date'));
+            const docTimeVal = (currentReportMode === 'base') ? '' : getVal('doc_time').trim();
+            document.getElementById('prt_doc_date').innerText = 'Data: ' + docDateIt + (docTimeVal ? ' • Ore ' + docTimeVal : '');
             document.getElementById('prt_cliente_nome').innerText = getVal('cliente_nome') || '-';
             document.getElementById('prt_cliente_indirizzo').innerText = getVal('cliente_indirizzo') || '-';
             document.getElementById('prt_cliente_cf').innerText = getVal('cliente_cf') || '-';
-            document.getElementById('prt_cliente_email').innerText = getVal('cliente_email') || '-';
+            const emailVal = getVal('cliente_email');
+            const telVal = getVal('cliente_tel');
+            document.getElementById('prt_cliente_email').innerText = [emailVal, telVal].filter(Boolean).join(' • ') || '-';
+            const refLoco = getVal('referente_loco').trim();
+            const noteLog = getVal('note_logistiche').trim();
+            const logSummary = [refLoco ? 'Ref: ' + refLoco : '', noteLog].filter(Boolean).join(' • ');
+            const prtNoteLog = document.getElementById('prt_note_logistiche');
+            if (prtNoteLog) prtNoteLog.innerText = logSummary || '-';
+            document.getElementById('prt_rivenditore').innerText = getVal('rivenditore') || '-';
+            document.getElementById('prt_num_scontrino').innerText = getVal('num_scontrino') || '-';
+            document.getElementById('prt_totale_acquisto').innerText = getVal('totale_acquisto') || '-';
+
+            const prtExtraBox = document.getElementById('prt_extra_box');
+            const prtExtraUl = document.getElementById('prt_extra_ul');
+            const prtExtraTotal = document.getElementById('prt_extra_total');
+            if (prtExtraBox && prtExtraUl && prtExtraTotal) {
+                const extraItems = Array.from(document.querySelectorAll('#extra-table-body tr')).map(tr => ({
+                    desc: tr.querySelector('.extra-desc')?.value?.trim() || '',
+                    price: parseFloat(tr.querySelector('.extra-price')?.value || 0) || 0,
+                    mode: tr.querySelector('.extra-mode')?.value || 'Contanti'
+                })).filter(x => x.desc || x.price > 0);
+                if (extraItems.length > 0) {
+                    const sumExtra = extraItems.reduce((acc, x) => acc + x.price, 0);
+                    prtExtraBox.classList.remove('hidden');
+                    prtExtraTotal.innerText = '€ ' + sumExtra.toFixed(2);
+                    prtExtraUl.innerHTML = extraItems.map(x => `<li class="flex justify-between"><span>${x.desc || 'Voce extra'} (${x.mode})</span><strong>€ ${x.price.toFixed(2)}</strong></li>`).join('');
+                } else {
+                    prtExtraBox.classList.add('hidden');
+                    prtExtraUl.innerHTML = '';
+                }
+            }
 
             const labelFirmaCliente = document.getElementById('label-nome-cliente-firma');
             if (labelFirmaCliente) {
@@ -1999,7 +2620,7 @@
                 
                 if (currentReportMode === 'base') {
                     if (prtSec2Title) prtSec2Title.innerText = '2. Lista Prodotti in Consegna';
-                    if (prtHeaderTr) prtHeaderTr.innerHTML = `<th class="border border-slate-300 p-1">Tipologia</th><th class="border border-slate-300 p-1">Modello</th><th class="border border-slate-300 p-1">Q.tà</th><th class="border border-slate-300 p-1">Matricola / Lotto</th><th class="border border-slate-300 p-1">Ubicazione</th>`;
+                    if (prtHeaderTr) prtHeaderTr.innerHTML = `<th class="border border-slate-300 p-1">Tipologia</th><th class="border border-slate-300 p-1">Modello</th><th class="border border-slate-300 p-1">Q.tà</th><th class="border border-slate-300 p-1">Matricola / Lotto</th><th class="border border-slate-300 p-1">Ubicazione Merce</th>`;
                     
                     rows.forEach(tr => {
                         const tipo = tr.querySelector('.asset-comp')?.value || '-';
@@ -2127,6 +2748,7 @@
                     }
                 }
             }
+            syncPhotosToPrint();
         }
 
 
@@ -2155,6 +2777,7 @@
         function renderTechQuickPrompts() {
             const bar = document.getElementById('ai-helper-quick-prompts');
             if (!bar) return;
+            bar.innerHTML = '';
             const ctx = getTechContextSummary();
             const prompts = ctx.mode === 'caldaia'
                 ? [
@@ -2173,11 +2796,14 @@
                         "Bozza relazione tecnica intervento clima"
                     ];
 
-            bar.innerHTML = prompts.map(p => `
-                <button type="button" onclick="askTechAssistantQuick('${p.replace(/'/g, "\'")}')" class="whitespace-nowrap px-3 py-1.5 rounded-full bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 text-[11px] font-semibold transition shrink-0">
-                    ${p}
-                </button>
-            `).join('');
+            prompts.forEach((p) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'whitespace-nowrap px-3 py-1.5 rounded-full bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 text-[11px] font-semibold transition shrink-0';
+                btn.textContent = p;
+                btn.addEventListener('click', () => askTechAssistantQuick(p));
+                bar.appendChild(btn);
+            });
         }
 
         function appendAssistantMessage(role, text) {
@@ -2214,9 +2840,13 @@
                 renderTechQuickPrompts();
                 const msgBox = document.getElementById('ai-helper-messages');
                 if (msgBox && msgBox.children.length === 0) {
+                    const hasKey = Boolean(getGeminiApiKey());
+                    const keyNote = hasKey
+                        ? 'Motore Gemini AI attivo.'
+                        : 'Nota: non è impostata una Gemini API Key in Impostazioni, quindi userò una guida tecnica locale finché non salvi la chiave.';
                     appendAssistantMessage(
                         'assistant',
-                        `Ciao! Sono qui per aiutarti in campo su **${ctx.modeLabel}**. Puoi chiedermi dubbi su prove di tenuta, parametri, normative, codici errore o come completare la relazione tecnica del report.`
+                        `Ciao! Sono qui per aiutarti in campo su **${ctx.modeLabel}**. Puoi chiedermi dubbi su prove di tenuta, parametri, normative, codici errore o come completare la relazione tecnica del report.\n\n${keyNote}`
                     );
                 }
                 modal.classList.remove('hidden');
@@ -2259,7 +2889,7 @@
         }
 
         async function handleTechAssistantSubmit(e) {
-            e.preventDefault();
+            if (e && typeof e.preventDefault === 'function') e.preventDefault();
             const input = document.getElementById('ai-helper-input');
             const sendBtn = document.getElementById('ai-helper-send-btn');
             if (!input) return;
@@ -2271,8 +2901,7 @@
             appendAssistantMessage('user', question);
             techAssistantHistory.push({ role: 'user', text: question });
 
-            let apiKey = '';
-            try { apiKey = (localStorage.getItem('ilt_gemini_api_key') || document.getElementById('gemini_api_key')?.value || '').trim(); } catch (_) {}
+            const apiKey = getGeminiApiKey();
 
             if (!apiKey) {
                 const fallback = buildLocalFallbackTechReply(question);
@@ -2481,7 +3110,273 @@
             html2pdf().from(document.getElementById('print-area')).save('Report_Intervento.pdf');
         }
 
-        function optimizeItineraryWithAI() { showToast("Itinerario ottimizzato con successo!", "success"); }
+        function getGeminiApiKey() {
+            try {
+                return (localStorage.getItem('ilt_gemini_api_key') || document.getElementById('gemini_api_key')?.value || '').trim();
+            } catch (_) {
+                return '';
+            }
+        }
+
+        function buildLocalTechnicalReportText() {
+            const mode = currentReportMode || 'professional';
+            const tipo = document.getElementById('tipo_intervento')?.value || 'Intervento Tecnico';
+            const assets = getAssetsData().filter(a => a.comp || a.modello || a.sn_ui || a.sn_ue || a.ubicazione);
+            const checkedItems = Array.from(document.querySelectorAll('#checklist-container label'))
+                .filter(lbl => lbl.querySelector('input[type="checkbox"]')?.checked)
+                .map(lbl => lbl.querySelector('span')?.innerText.trim())
+                .filter(Boolean);
+            const existingNotes = (document.getElementById('relazione_tecnica')?.value || '').trim();
+
+            const assetDesc = assets.length > 0
+                ? assets.map((a, idx) => {
+                    if (mode === 'base') {
+                        return `${idx + 1}) ${a.comp || 'Prodotto'} ${a.modello || ''} (Q.tà: ${a.potenza || '1'}${a.gas ? ', Matr.: ' + a.gas : ''})${a.ubicazione ? ' presso ' + a.ubicazione : ''}`;
+                    }
+                    if (mode === 'caldaia') {
+                        return `${idx + 1}) Generatore ${a.comp || ''} ${a.modello || ''} ${a.potenza ? '(' + a.potenza + ' kW)' : ''}${a.sn_ui ? ' - S/N: ' + a.sn_ui : ''}${a.ubicazione ? ' in ' + a.ubicazione : ''}`;
+                    }
+                    return `${idx + 1}) Unità ${a.comp || ''} ${a.modello || ''} ${a.potenza ? '(' + a.potenza + ')' : ''}${a.sn_ui ? ' - S/N UI: ' + a.sn_ui : ''}${a.sn_ue ? ' / UE: ' + a.sn_ue : ''}${a.ubicazione ? ' in ' + a.ubicazione : ''}`;
+                }).join('; ')
+                : 'apparecchiatura indicata in anagrafica';
+
+            let paramsLine = '';
+            if (mode === 'caldaia') {
+                const tenuta = document.getElementById('term_tenuta_gas')?.value || '-';
+                const gas = document.getElementById('term_tipo_gas')?.value || '-';
+                const press = document.getElementById('term_pressione_idr')?.value || '-';
+                const tiraggio = document.getElementById('term_tiraggio')?.value || '-';
+                paramsLine = `Verifiche strumentali e di combustione: tenuta circuito gas (${tenuta}), alimentazione ${gas}, pressione impianto idrico ${press}, tiraggio fumario ${tiraggio}.`;
+            } else if (mode === 'professional') {
+                const azoto = document.getElementById('fgas_azoto')?.value || '-';
+                const vuoto = document.getElementById('fgas_vuoto')?.value || '-';
+                const gas = document.getElementById('fgas_tipo_gas')?.value || '-';
+                const kg = document.getElementById('fgas_kg_carica')?.value || '0';
+                const co2 = document.getElementById('fgas_co2_eq')?.value || '-';
+                const amp = document.getElementById('fgas_ampere')?.value || '-';
+                const cond = document.getElementById('fgas_condensa')?.value || '-';
+                paramsLine = `Verifiche F-GAS ed elettriche eseguite: tenuta azoto ${azoto}, prova di vuoto ${vuoto}, fluido ${gas} (${kg} kg - ${co2}), assorbimento elettrico a regime ${amp}, scarico condensa (${cond}).`;
+            }
+
+            const parts = [
+                `Intervento eseguito: ${tipo} su ${assetDesc}.`,
+                paramsLine,
+                checkedItems.length > 0 ? `Controlli qualità superati: ${checkedItems.join(', ')}.` : '',
+                existingNotes ? `Note operative rilevate in campo: ${existingNotes}` : '',
+                `Al termine delle operazioni l'impianto risulta regolarmente collaudato, funzionante in condizioni di sicurezza e illustrato al cliente.`
+            ].filter(Boolean);
+
+            return parts.join('\n\n');
+        }
+
+        async function generateAIReport() {
+            const textarea = document.getElementById('relazione_tecnica');
+            if (!textarea) return;
+
+            const apiKey = getGeminiApiKey();
+            const mode = currentReportMode || 'professional';
+            const tipo = document.getElementById('tipo_intervento')?.value || '';
+            const cliente = document.getElementById('cliente_nome')?.value || '';
+            const existingNotes = textarea.value.trim();
+            const assets = getAssetsData().filter(a => a.comp || a.modello || a.sn_ui || a.sn_ue || a.ubicazione);
+            const checkedItems = Array.from(document.querySelectorAll('#checklist-container label'))
+                .filter(lbl => lbl.querySelector('input[type="checkbox"]')?.checked)
+                .map(lbl => lbl.querySelector('span')?.innerText.trim())
+                .filter(Boolean);
+
+            if (!apiKey) {
+                textarea.value = buildLocalTechnicalReportText();
+                syncToPrint();
+                showToast("Relazione tecnica compilata automaticamente dai dati del report.", "success");
+                return;
+            }
+
+            showToast("Generazione relazione tecnica con Gemini AI...", "info");
+
+            let techParams = '';
+            if (mode === 'caldaia') {
+                techParams = `Tenuta gas: ${document.getElementById('term_tenuta_gas')?.value || '-'}, Gas: ${document.getElementById('term_tipo_gas')?.value || '-'}, Pressione idrica: ${document.getElementById('term_pressione_idr')?.value || '-'}, Tiraggio: ${document.getElementById('term_tiraggio')?.value || '-'}`;
+            } else if (mode === 'professional') {
+                techParams = `Azoto: ${document.getElementById('fgas_azoto')?.value || '-'}, Vuoto: ${document.getElementById('fgas_vuoto')?.value || '-'}, Gas: ${document.getElementById('fgas_tipo_gas')?.value || '-'} (${document.getElementById('fgas_kg_carica')?.value || '0'} kg, CO2 eq: ${document.getElementById('fgas_co2_eq')?.value || '-'}), Assorbimento: ${document.getElementById('fgas_ampere')?.value || '-'}, Condensa: ${document.getElementById('fgas_condensa')?.value || '-'}`;
+            }
+
+            const prompt = `Sei un responsabile tecnico HVAC / termoidraulica di ILT Logistics S.r.l. Scrivi una relazione tecnica professionale, chiara, formale e pronta per essere stampata sul rapporto d'intervento (senza titoli markdown, senza elenchi puntati con asterischi, massimo 2-3 paragrafi concisi in italiano).
+Dati intervento:
+- Modalità: ${mode}
+- Tipologia: ${tipo}
+- Cliente: ${cliente || 'non specificato'}
+- Apparecchiature: ${JSON.stringify(assets)}
+- Parametri strumentali: ${techParams || 'non applicabili'}
+- Checklist completata: ${checkedItems.join('; ') || 'standard'}
+- Appunti grezzi già inseriti dal tecnico da integrare e perfezionare: ${existingNotes || 'nessuno'}`;
+
+            try {
+                const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ role: 'user', parts: [{ text: prompt }] }]
+                    })
+                });
+                const data = await resp.json();
+                if (!resp.ok) {
+                    throw new Error(data?.error?.message || `HTTP ${resp.status}`);
+                }
+                const generated = data?.candidates?.[0]?.content?.parts?.map(p => p.text).filter(Boolean).join('\n').trim();
+                if (generated) {
+                    textarea.value = generated;
+                    syncToPrint();
+                    showToast("Relazione tecnica perfezionata con Gemini AI!", "success");
+                } else {
+                    textarea.value = buildLocalTechnicalReportText();
+                    syncToPrint();
+                    showToast("Relazione generata con modello locale.", "info");
+                }
+            } catch (err) {
+                textarea.value = buildLocalTechnicalReportText();
+                syncToPrint();
+                showToast("Fallback locale usato (" + err.message + ")", "info");
+            }
+        }
+
+        function renderOptimizedTasksOrder(orderedTasks, subtitleNote = '') {
+            const mobileList = document.getElementById('tasks-mobile-list');
+            if (!mobileList) return;
+            mobileList.innerHTML = '';
+
+            if (subtitleNote) {
+                const banner = document.createElement('div');
+                banner.className = 'px-4 py-2.5 bg-amber-50 border-b border-amber-200/70 text-[11px] font-semibold text-amber-900 flex items-center gap-2';
+                banner.innerHTML = `<i class="fas fa-route text-amber-600"></i> <span>${subtitleNote}</span>`;
+                mobileList.appendChild(banner);
+            }
+
+            orderedTasks.forEach((t, index) => {
+                const currentStatus = t.status || 'assegnato';
+                const card = document.createElement('div');
+                card.className = "p-4 space-y-3 hover:bg-slate-50/60 transition";
+
+                let statusBadge = '<span class="bg-amber-100 text-amber-800 text-[10px] font-bold px-2 py-0.5 rounded-md uppercase">Programmato</span>';
+                if (currentStatus === 'in_viaggio') statusBadge = '<span class="bg-sky-100 text-sky-800 text-[10px] font-bold px-2 py-0.5 rounded-md uppercase">In Viaggio</span>';
+                if (currentStatus === 'in_lavorazione') statusBadge = '<span class="bg-purple-100 text-purple-800 text-[10px] font-bold px-2 py-0.5 rounded-md uppercase">Sul Posto</span>';
+
+                const mapHref = t.cliente_indirizzo ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(t.cliente_indirizzo)}` : '';
+                const telHref = t.cliente_tel ? `tel:${t.cliente_tel.replace(/[^+\d]/g, '')}` : '';
+
+                const slotLabel = [
+                    t.doc_date ? formatDateToIT(t.doc_date) : '',
+                    t.doc_time ? `alle ${t.doc_time}` : ''
+                ].filter(Boolean).join(' ');
+
+                card.innerHTML = `
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <span class="px-2 h-6 rounded-full bg-slate-900 text-white text-[10px] font-black flex items-center justify-center shrink-0">${index === 0 ? '1° INIZIO' : '#' + (index + 1)}</span>
+                            <span class="font-mono font-bold text-iltRed text-xs">${t.doc_num}</span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="moveTaskPriority('${t.id}', 'up')" ${index === 0 ? 'disabled' : ''} title="Sposta su (anticipa intervento)" class="h-7 w-7 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-35 text-slate-700 flex items-center justify-center text-xs"><i class="fas fa-chevron-up"></i></button>
+                            <button type="button" onclick="moveTaskPriority('${t.id}', 'down')" ${index === orderedTasks.length - 1 ? 'disabled' : ''} title="Sposta giù (posticipa intervento)" class="h-7 w-7 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-35 text-slate-700 flex items-center justify-center text-xs"><i class="fas fa-chevron-down"></i></button>
+                            ${statusBadge}
+                        </div>
+                    </div>
+                    <div class="space-y-1">
+                        <h4 class="font-extrabold text-slate-800 text-xs">${t.cliente_nome}</h4>
+                        <p class="text-[11px] text-slate-500 flex items-center gap-1"><i class="fas fa-location-dot text-rose-500"></i> ${t.cliente_indirizzo || 'N/D'}</p>
+                        <p class="text-[11px] text-slate-400"><i class="fas fa-tools text-slate-400 mr-1"></i> ${t.tipo_intervento}${slotLabel ? ` • <strong class="text-slate-700"><i class="far fa-clock text-amber-600 mr-0.5"></i>${slotLabel}</strong>` : ''}</p>
+                        <div class="flex flex-wrap gap-2 pt-1">
+                            ${mapHref ? `<a href="${mapHref}" target="_blank" rel="noopener" class="text-[11px] font-bold text-sky-600 bg-sky-50 px-2.5 py-1 rounded-lg"><i class="fas fa-map"></i> Mappa</a>` : ''}
+                            ${telHref ? `<a href="${telHref}" class="text-[11px] font-bold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-lg"><i class="fas fa-phone"></i> Chiama</a>` : ''}
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-between pt-2 border-t border-slate-100 gap-2">
+                        <span class="text-[11px] text-slate-400 font-medium truncate"><i class="fas fa-user-circle mr-1"></i> ${t.assigned_name || '-'}</span>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button onclick="openTrackingModal('${t.id}')" class="h-9 w-9 bg-slate-100 text-slate-600 rounded-xl flex items-center justify-center"><i class="fas fa-route text-xs"></i></button>
+                            ${currentStatus === 'assegnato' && window.activeUser.role !== 'admin' ? `<button onclick="updateTaskStatus('${t.id}', 'in_viaggio')" class="h-9 px-3 bg-sky-600 text-white font-bold rounded-xl text-xs">Parti</button>` : ''}
+                            ${currentStatus === 'in_viaggio' && window.activeUser.role !== 'admin' ? `<button onclick="updateTaskStatus('${t.id}', 'in_lavorazione')" class="h-9 px-3 bg-amber-500 text-slate-900 font-bold rounded-xl text-xs">Sul Posto</button>` : ''}
+                            <button onclick="openPreReportForCompletion('${t.id}')" class="h-9 px-3 bg-emerald-600 text-white font-bold rounded-xl text-xs flex items-center gap-1"><i class="fas fa-edit"></i> Compila</button>
+                            ${window.activeUser.role === 'admin' ? `<button onclick="deletePreReportCloud('${t.id}')" class="h-9 w-9 bg-rose-50 text-rose-600 rounded-xl flex items-center justify-center"><i class="fas fa-trash text-xs"></i></button>` : ''}
+                        </div>
+                    </div>
+                `;
+                mobileList.appendChild(card);
+            });
+        }
+
+        async function optimizeItineraryWithAI() {
+            let tasks = globalPreReports.filter(p => (p.status || 'assegnato') !== 'completato');
+            if (window.activeUser && window.activeUser.role === 'tecnico') {
+                tasks = tasks.filter(p => p.assigned_uid === window.activeUser.uid);
+            }
+            if (tasks.length <= 1) {
+                showToast("Servono almeno 2 incarichi attivi per ottimizzare il percorso.", "info");
+                return;
+            }
+
+            const statusPriority = { 'in_lavorazione': 0, 'in_viaggio': 1, 'assegnato': 2 };
+            const apiKey = getGeminiApiKey();
+
+            if (apiKey) {
+                showToast("Ottimizzazione percorso in corso con AI...", "info");
+                try {
+                    const payloadList = tasks.map(t => ({
+                        id: t.id,
+                        cliente: t.cliente_nome || '',
+                        indirizzo: t.cliente_indirizzo || '',
+                        stato: t.status || 'assegnato',
+                        tipo: t.tipo_intervento || ''
+                    }));
+                    const prompt = `Sei un dispatcher logistico a Palermo e provincia (sede: Viale della Regione Siciliana Sud Est 5161, Palermo). Ordina la seguente lista di incarichi tecnici per minimizzare i tempi di spostamento e il traffico, mantenendo prioritari gli interventi già 'in_lavorazione' o 'in_viaggio'. Rispondi SOLO con un oggetto JSON valido nel formato {"orderedIds": ["id1", "id2", ...], "note": "breve spiegazione di 1 riga dell'ordine scelto"}. Lista incarichi: ${JSON.stringify(payloadList)}`;
+
+                    const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            contents: [{ role: 'user', parts: [{ text: prompt }] }],
+                            generationConfig: { responseMimeType: "application/json" }
+                        })
+                    });
+                    const data = await resp.json();
+                    if (resp.ok) {
+                        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+                        const parsed = JSON.parse(rawText);
+                        if (Array.isArray(parsed.orderedIds) && parsed.orderedIds.length > 0) {
+                            const mapById = new Map(tasks.map(t => [t.id, t]));
+                            const ordered = [];
+                            parsed.orderedIds.forEach(id => {
+                                if (mapById.has(id)) {
+                                    ordered.push(mapById.get(id));
+                                    mapById.delete(id);
+                                }
+                            });
+                            mapById.forEach(rem => ordered.push(rem));
+                            renderOptimizedTasksOrder(ordered, parsed.note || 'Percorso ottimizzato con Gemini AI');
+                            showToast("Itinerario ottimizzato con AI!", "success");
+                            return;
+                        }
+                    }
+                } catch (_) {}
+            }
+
+            // Fallback locale intelligente: priorità stato attivo + raggruppamento per zona/CAP/via
+            const sortedLocal = [...tasks].sort((a, b) => {
+                const pA = statusPriority[a.status || 'assegnato'] ?? 2;
+                const pB = statusPriority[b.status || 'assegnato'] ?? 2;
+                if (pA !== pB) return pA - pB;
+
+                const addrA = (a.cliente_indirizzo || '').toLowerCase();
+                const addrB = (b.cliente_indirizzo || '').toLowerCase();
+                const capA = (addrA.match(/\b\d{5}\b/) || [addrA])[0];
+                const capB = (addrB.match(/\b\d{5}\b/) || [addrB])[0];
+                if (capA !== capB) return capA.localeCompare(capB);
+                return addrA.localeCompare(addrB);
+            });
+
+            renderOptimizedTasksOrder(sortedLocal, 'Tappe ordinate per stato attivo e prossimità di zona/CAP');
+            showToast("Itinerario ordinato per zona e priorità!", "success");
+        }
+
         function loadDemoData() {
             document.getElementById('cliente_nome').value = "Mario Rossi";
             document.getElementById('cliente_indirizzo').value = "Via Libertà 45, Palermo";
@@ -2490,7 +3385,6 @@
             syncToPrint();
             showToast("Demo caricata", "info");
         }
-        function generateAIReport() { showToast("Generato con AI", "success"); }
         function saveApiKey() {
             const key = (document.getElementById('gemini_api_key')?.value || '').trim();
             try {
@@ -2500,8 +3394,10 @@
             showToast("API Key salvata", "success");
         }
         function resetForm() { 
+            editingReportId = null;
             const form = document.getElementById('report-form');
             if (form) form.reset();
+            clearAllReportPhotos();
             initDateAndDoc();
         }
     function saveDailyDraftLocal() {
@@ -2625,7 +3521,7 @@
                 date: date,
                 cliente: "Resoconto Giornaliero (Mezzo: " + (vehiclePlate || 'N/D') + ")",
                 tipo: "Squadra: " + (teamMates || 'N/D'),
-                tecnico: activeUser ? activeUser.name : 'Operatore',
+                tecnico: window.activeUser ? window.activeUser.name : 'Operatore',
                 teamMates: teamMates,
                 vehiclePlate: vehiclePlate,
                 expensesTotal: '€ ' + expSum.toFixed(2),
@@ -2638,9 +3534,15 @@
             };
 
             try {
-                await window.FB.addDoc(window.FB.collection(window.FB.db, "reports"), reportData);
+                if (editingDailyId) {
+                    await window.FB.updateDoc(window.FB.doc(window.FB.db, "reports", editingDailyId), reportData);
+                    editingDailyId = null;
+                    showToast("Resoconto aggiornato nello Storico!", "success");
+                } else {
+                    await window.FB.addDoc(window.FB.collection(window.FB.db, "reports"), reportData);
+                    showToast("Resoconto salvato e aggiunto allo Storico!", "success");
+                }
                 try { localStorage.removeItem('ilt_daily_draft'); } catch (_) {}
-                showToast("Resoconto salvato e aggiunto allo Storico!", "success");
                 switchTab('history');
             } catch (e) {
                 showToast("Errore salvataggio: " + e.message, 'error');
@@ -2682,7 +3584,7 @@
                 return;
             }
 
-            const isAdmin = activeUser && activeUser.role === 'admin';
+            const isAdmin = window.activeUser && window.activeUser.role === 'admin';
 
             filtered.forEach(r => {
                 const card = document.createElement('div');
@@ -2706,7 +3608,7 @@
                     </div>
                     <div>
                         <div class="font-bold text-slate-800 text-xs">${r.cliente || '-'}</div>
-                        <div class="text-[11px] text-slate-500">${r.tipo || '-'} • Operatore: ${r.tecnico || '-'}</div>
+                        <div class="text-[11px] text-slate-500">${r.tipo || '-'} • Operatore: ${r.tecnico || '-'}${!r.isDailyReport && r.photos && Object.values(r.photos).some(Boolean) ? ' • <i class="fas fa-camera text-amber-600"></i> Foto' : ''}</div>
                     </div>
                     <div class="flex items-center justify-between pt-1">
                         <span class="text-xs font-bold text-emerald-600">${r.extraTotal || '€ 0.00'}</span>
@@ -2790,7 +3692,33 @@
                         </div>
                     `;
                 }
-                if (!assets.length && !docItem.relazione && !docItem.cliente_indirizzo) {
+                const extraList = Array.isArray(docItem.extraRows) ? docItem.extraRows.filter(e => e.desc || parseFloat(e.price || 0) > 0) : [];
+                if (extraList.length > 0) {
+                    html += `
+                        <div class="border border-slate-200 rounded-2xl p-3 space-y-1">
+                            <div class="font-bold uppercase text-[10px] text-slate-500">Dettaglio Pagamenti Extra (${docItem.extraTotal || '€ 0.00'})</div>
+                            <ul class="space-y-1">${extraList.map(e => `<li class="flex justify-between"><span>${e.desc || 'Extra'} <em class="text-slate-400">(${e.mode || 'Contanti'})</em></span><strong>€ ${parseFloat(e.price || 0).toFixed(2)}</strong></li>`).join('')}</ul>
+                        </div>
+                    `;
+                }
+                const normPhotos = normalizeReportPhotos(docItem.photos);
+                const photoEntries = [1, 2, 3, 4].map(s => ({ s, p: normPhotos[s] })).filter(x => x.p && x.p.dataUrl);
+                if (photoEntries.length > 0) {
+                    html += `
+                        <div class="border border-slate-200 rounded-2xl p-3 space-y-2">
+                            <div class="font-bold uppercase text-[10px] text-slate-500">Foto Cantiere (${photoEntries.length})</div>
+                            <div class="grid grid-cols-2 gap-2">
+                                ${photoEntries.map(({ s, p }) => `
+                                    <div class="border border-slate-200 rounded-xl overflow-hidden bg-slate-50">
+                                        <img src="${p.dataUrl}" alt="Foto ${s}" class="w-full h-28 object-cover">
+                                        <div class="p-1.5 text-[10px] font-semibold text-slate-600 truncate">${p.caption || 'Foto ' + s}</div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    `;
+                }
+                if (!assets.length && !docItem.relazione && !docItem.cliente_indirizzo && !photoEntries.length) {
                     html += `<p class="text-amber-700 bg-amber-50 border border-amber-200 p-3 rounded-xl text-[11px]">Questo report era stato salvato prima dell'aggiornamento con i soli dati riepilogativi.</p>`;
                 }
             }
@@ -2817,6 +3745,8 @@
                     if (docItem.cliente_tel) document.getElementById('cliente_tel').value = docItem.cliente_tel;
                     if (docItem.tipo) document.getElementById('tipo_intervento').value = docItem.tipo;
                     if (docItem.relazione) document.getElementById('relazione_tecnica').value = docItem.relazione;
+                    reportPhotos = normalizeReportPhotos(docItem.photos);
+                    renderReportPhotosUI();
                     if (Array.isArray(docItem.assets) && docItem.assets.length > 0) {
                         const tbody = document.getElementById('assets-table-body');
                         tbody.innerHTML = '';
@@ -2835,6 +3765,8 @@
             if (!docItem) return;
 
             if (docItem.isDailyReport) {
+                editingDailyId = docItem.id || null;
+                editingReportId = null;
                 if (docItem.date && document.getElementById('daily_report_date')) {
                     document.getElementById('daily_report_date').value = docItem.date;
                 }
@@ -2876,6 +3808,8 @@
 
             const mode = docItem.mode || 'professional';
             preparePreReport(mode);
+            editingReportId = docItem.id || null;
+            editingDailyId = null;
 
             const setVal = (id, val) => {
                 const el = document.getElementById(id);
@@ -2884,6 +3818,7 @@
 
             setVal('doc_num', docItem.num || '');
             setVal('doc_date', docItem.date || '');
+            setVal('doc_time', docItem.time || docItem.doc_time || '');
             setVal('cliente_nome', docItem.cliente || '');
             setVal('cliente_indirizzo', docItem.cliente_indirizzo || '');
             setVal('cliente_cf', docItem.cliente_cf || '');
@@ -2891,8 +3826,12 @@
             setVal('cliente_tel', docItem.cliente_tel || '');
             setVal('referente_loco', docItem.referente_loco || '');
             setVal('note_logistiche', docItem.note_logistiche || '');
+            setVal('rivenditore', docItem.rivenditore || '');
+            setVal('num_scontrino', docItem.num_scontrino || '');
+            setVal('totale_acquisto', docItem.totale_acquisto || '');
+            setVal('note_operative_admin', docItem.note_operative_admin || '');
             setVal('relazione_tecnica', docItem.relazione || '');
-            setVal('nome_tecnico', docItem.tecnico || (activeUser ? activeUser.name : ''));
+            setVal('nome_tecnico', docItem.tecnico || (window.activeUser ? window.activeUser.name : ''));
 
             if (docItem.tipo) {
                 const tipoSelect = document.getElementById('tipo_intervento');
@@ -2955,6 +3894,8 @@
                 });
             }
 
+            reportPhotos = normalizeReportPhotos(docItem.photos);
+            renderReportPhotosUI();
             syncToPrint();
             closeHistoryDetailModal();
             switchTab('new-report', true, mode);
@@ -2965,18 +3906,46 @@
             document.getElementById('history-detail-modal')?.classList.add('hidden');
         }
 
-        document.addEventListener('DOMContentLoaded', () => {
+        function initAppUI() {
+            initLogo();
+            initDateAndDoc();
+            setupCanvas('canvas-tecnico');
+            setupCanvas('canvas-cliente');
+            renderTableHeader();
+            renderChecklist();
+            addAssetRow();
+            addExtraRow();
+            addDailyExpenseRow();
+            addDailyFuelRow();
+            restoreDraftFromLocal();
+
+            const fabBtn = document.getElementById('ai-helper-fab');
+            if (fabBtn && !fabBtn.dataset.bound) {
+                fabBtn.dataset.bound = '1';
+                fabBtn.addEventListener('click', (ev) => {
+                    ev.preventDefault();
+                    toggleTechAssistantModal();
+                });
+            }
+
+            const dateInput = document.getElementById('daily_report_date');
+            if (dateInput) dateInput.valueAsDate = new Date();
+
             try {
                 const savedKey = localStorage.getItem('ilt_gemini_api_key');
                 const keyInput = document.getElementById('gemini_api_key');
                 if (savedKey && keyInput) keyInput.value = savedKey;
             } catch (_) {}
+
             restoreDailyDraftLocal();
             ['daily_report_date', 'daily_team_mates', 'daily_vehicle_plate'].forEach(id => {
                 const el = document.getElementById(id);
                 if (el) el.addEventListener('change', saveDailyDraftLocal);
             });
-        });
+            updateDailyTotals();
+        }
+
+        document.addEventListener('DOMContentLoaded', initAppUI);
 </script>
 </body>
 </html>
