@@ -10,12 +10,19 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- html2pdf.js CDN -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <!-- PDF.js CDN per estrazione testo da Fogli di Lavoro -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script>
+        if (window.pdfjsLib) {
+            window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        }
+    </script>
     
     <!-- Firebase SDKs & Init -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
         import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
-        import { getFirestore, collection, addDoc, getDocs, doc, updateDoc, deleteDoc, setDoc, getDoc, query, where, onSnapshot } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+        import { getFirestore, collection, addDoc, getDocs, doc, updateDoc, deleteDoc, setDoc, getDoc, query, where, onSnapshot, runTransaction } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyA4y7w91L1OPq2_vKxWICGaFE3d4ID02GU",
@@ -43,7 +50,7 @@
             return uid;
         }
 
-        window.FB = { auth, db, signInWithEmailAndPassword, signOut, onAuthStateChanged, createUserWithEmailAndPassword, provisionOperatorAccount, collection, addDoc, getDocs, doc, updateDoc, deleteDoc, setDoc, getDoc, query, where, onSnapshot };
+        window.FB = { auth, db, signInWithEmailAndPassword, signOut, onAuthStateChanged, createUserWithEmailAndPassword, provisionOperatorAccount, collection, addDoc, getDocs, doc, updateDoc, deleteDoc, setDoc, getDoc, query, where, onSnapshot, runTransaction };
 
         window.FB.onAuthStateChanged(window.FB.auth, async (user) => {
             if (user) {
@@ -58,8 +65,12 @@
                 applyUserSession();
             } else {
                 window.activeUser = null;
-                document.getElementById('login-modal').classList.remove('hidden');
                 document.getElementById('user-session-badge').classList.add('hidden');
+                if (typeof isPublicTrackingRoute === 'function' && isPublicTrackingRoute()) {
+                    document.getElementById('login-modal').classList.add('hidden');
+                } else {
+                    document.getElementById('login-modal').classList.remove('hidden');
+                }
             }
         });
 
@@ -84,7 +95,11 @@
         @media print {
             .no-print { display: none !important; }
             .print-only { display: block !important; }
-            body { background: white; color: black; font-size: 11pt; }
+            body { background: white !important; color: black !important; font-size: 11pt; padding: 0 !important; margin: 0 !important; }
+            main { max-width: 100% !important; padding: 0 !important; margin: 0 !important; }
+            #tab-new-report { display: block !important; }
+            #print-area-wrapper { display: block !important; background: white !important; padding: 0 !important; overflow: visible !important; }
+            #print-area { box-shadow: none !important; border: none !important; max-width: 100% !important; width: 100% !important; padding: 0 !important; }
             @page { margin: 10mm; size: A4 portrait; }
         }
         /* Touch fluido per le firme su mobile */
@@ -198,6 +213,40 @@
         </div>
     </div>
 
+    <!-- VISTA / MODALE PUBBLICA TRACCIABILITÀ CLIENTE -->
+    <div id="client-tracker-view" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-5">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden flex flex-col max-h-[92vh] border border-slate-100">
+            <div class="bg-slate-900 text-white p-4 sm:p-5 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <div class="bg-white p-1.5 rounded-xl h-10 flex items-center justify-center shrink-0" id="client-trk-logo"></div>
+                    <div>
+                        <span class="text-[10px] font-mono uppercase tracking-wider text-rose-400 font-bold">Live Delivery Tracker</span>
+                        <h2 class="text-sm sm:text-base font-extrabold leading-tight">Tracciamento Consegna</h2>
+                    </div>
+                </div>
+                <button type="button" id="client-trk-close-btn" onclick="closeClientTrackerView()" class="text-slate-400 hover:text-white p-2 rounded-xl hover:bg-slate-800 transition">
+                    <i class="fas fa-times text-lg"></i>
+                </button>
+            </div>
+
+            <div class="p-4 bg-slate-50 border-b border-slate-200/80">
+                <form id="client-trk-search-form" onsubmit="handleClientTrackSubmit(event)" class="flex gap-2">
+                    <input type="text" id="client_track_code_input" placeholder="Inserisci codice (es. INT-2026-1022)" class="flex-1 h-11 text-xs font-mono font-bold uppercase bg-white border border-slate-200 rounded-xl px-3.5 outline-none focus:ring-2 focus:ring-iltRed">
+                    <button type="submit" class="h-11 px-4 bg-iltRed hover:bg-rose-700 text-white font-bold text-xs rounded-xl shadow transition flex items-center gap-1.5 shrink-0">
+                        <i class="fas fa-magnifying-glass"></i> Cerca
+                    </button>
+                </form>
+            </div>
+
+            <div id="client-trk-body" class="p-4 sm:p-5 overflow-y-auto space-y-4 text-xs">
+                <div class="text-center py-8 text-slate-400 space-y-2">
+                    <i class="fas fa-truck-fast text-3xl text-slate-300"></i>
+                    <p class="font-medium">Inserisci il codice della tua consegna o apri il link ricevuto per vedere stato, consegne in coda e tempo stimato di arrivo.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- NAVBAR E HEADER MOBILE OPTIMIZED -->
     <header class="bg-slate-900 text-white shadow-md no-print sticky top-0 z-40 border-b border-slate-800">
         <div class="max-w-7xl mx-auto px-3 sm:px-4 py-2.5 flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-2.5">
@@ -263,6 +312,25 @@
                 <div>
                     <h3 id="tasks-banner-title" class="text-xs font-bold text-amber-900 uppercase tracking-wider">Gestione Pre-Report</h3>
                     <p id="tasks-banner-desc" class="text-xs text-amber-800/80">Monitora e gestisci gli interventi assegnati sul campo in tempo reale.</p>
+                </div>
+            </div>
+
+            <!-- IMPORTA PDF FOGLI DI LAVORO -->
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <div class="p-2.5 bg-indigo-50 text-indigo-600 rounded-xl text-xl flex items-center justify-center">
+                        <i class="fas fa-file-import"></i>
+                    </div>
+                    <div>
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-800">Importa Fogli di Lavoro (PDF)</h4>
+                        <p class="text-xs text-slate-500">Carica il PDF giornaliero per creare in automatico tutti gli incarichi di consegna.</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <input type="file" id="ilt-pdf-import-input" accept="application/pdf" class="hidden" onchange="handleWorkOrderPdfImport(event)">
+                    <button type="button" onclick="document.getElementById('ilt-pdf-import-input').click()" class="h-11 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow transition active:scale-95 flex items-center justify-center gap-2">
+                        <i class="fas fa-file-pdf"></i> Carica PDF e Crea Incarichi
+                    </button>
                 </div>
             </div>
 
@@ -553,7 +621,11 @@
                         </div>
                         <div class="space-y-1">
                             <label class="block text-xs font-bold text-slate-600 uppercase">Rivenditore / Punto Vendita</label>
-                            <input type="text" id="rivenditore" placeholder="Es. MediaWorld / Unieuro" class="w-full h-11 text-xs border border-slate-200 rounded-xl px-3 outline-none" oninput="syncToPrint()">
+                            <select id="rivenditore_select" onchange="handleRivenditoreSelectChange()" class="w-full h-11 text-xs border border-slate-200 rounded-xl px-3 bg-white font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-iltBlue">
+                                <option value="">-- Seleziona Punto Vendita --</option>
+                                <option value="__custom__">+ Inserisci manualmente...</option>
+                            </select>
+                            <input type="text" id="rivenditore" placeholder="Es. MediaWorld / Unieuro" class="mt-1.5 w-full h-10 text-xs border border-slate-200 rounded-xl px-3 bg-slate-50/60 outline-none" oninput="syncRivenditoreFromInput()">
                         </div>
                         <div class="space-y-1">
                             <label class="block text-xs font-bold text-slate-600 uppercase">N° Bolla / Scontrino / Ordine</label>
@@ -585,6 +657,68 @@
                             </thead>
                             <tbody id="assets-table-body" class="divide-y divide-slate-100"></tbody>
                         </table>
+                    </div>
+                </div>
+
+                <!-- MODULO RITIRO RAEE IN SOSTITUZIONE -->
+                <div id="raee-module-container" class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-amber-200/80 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-amber-100 pb-3">
+                        <label class="flex items-center gap-3 cursor-pointer select-none">
+                            <input type="checkbox" id="raee_enabled" onchange="toggleRaeeModuleUI()" class="rounded text-amber-600 focus:ring-amber-500 w-4 h-4 shrink-0">
+                            <span class="p-2 bg-amber-50 text-amber-700 rounded-xl"><i class="fas fa-recycle"></i></span>
+                            <div>
+                                <span class="text-xs sm:text-sm font-bold text-slate-800 block">Modulo Ritiro RAEE in Sostituzione</span>
+                                <span class="text-[11px] text-slate-500">Compilazione automatica dai dati report e numero progressivo generato all'assegnazione.</span>
+                            </div>
+                        </label>
+                        <div class="flex items-center gap-2">
+                            <span id="raee_number_badge" class="text-xs font-mono font-black bg-amber-100 text-amber-900 px-3 py-1 rounded-full">N° RAEE: -</span>
+                            <span id="raee_status_badge" class="hidden text-[10px] font-bold uppercase bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full">Non attivo</span>
+                        </div>
+                    </div>
+
+                    <div id="raee-module-fields" class="hidden space-y-4">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-amber-50/50 p-3.5 rounded-2xl border border-amber-100">
+                            <div class="space-y-1">
+                                <label class="block text-xs font-bold text-slate-600 uppercase">Numero Progressivo RAEE</label>
+                                <input type="text" id="raee_progressivo" readonly placeholder="Generato all'assegnazione" class="w-full h-11 text-xs border border-amber-200 rounded-xl px-3 font-mono font-black text-amber-900 bg-white outline-none">
+                            </div>
+                            <div class="space-y-1">
+                                <label class="block text-xs font-bold text-slate-600 uppercase">Punto Vendita RAEE</label>
+                                <input type="text" id="raee_punto_vendita" placeholder="Sincronizzato da Rivenditore" class="w-full h-11 text-xs border border-slate-200 rounded-xl px-3 bg-white font-semibold outline-none" oninput="syncRaeeToPrint()">
+                            </div>
+                            <div class="space-y-1">
+                                <label class="block text-xs font-bold text-slate-600 uppercase">Tipologia Ritiro</label>
+                                <select id="raee_tipo_ritiro" onchange="syncRaeeToPrint()" class="w-full h-11 text-xs border border-slate-200 rounded-xl px-3 bg-white font-semibold text-slate-700 outline-none">
+                                    <option value="Ritiro 1 contro 1 in sostituzione">Ritiro 1 contro 1 in sostituzione</option>
+                                    <option value="Ritiro RAEE domestico">Ritiro RAEE domestico</option>
+                                    <option value="Ritiro RAEE professionale">Ritiro RAEE professionale</option>
+                                </select>
+                            </div>
+                            <div class="space-y-1">
+                                <label class="block text-xs font-bold text-slate-600 uppercase">Stato Ritiro</label>
+                                <input type="text" id="raee_stato_ritiro" value="Assegnato" readonly class="w-full h-11 text-xs border border-slate-200 rounded-xl px-3 bg-slate-100 font-bold text-slate-700 outline-none">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                            <div class="space-y-1">
+                                <label class="block text-xs font-bold text-slate-600 uppercase">Apparecchio Ritirato</label>
+                                <input type="text" id="raee_apparecchio" placeholder="Es. Climatizzatore / Caldaia / Frigo" class="w-full h-11 text-xs border border-slate-200 rounded-xl px-3 outline-none" oninput="syncRaeeToPrint()">
+                            </div>
+                            <div class="space-y-1">
+                                <label class="block text-xs font-bold text-slate-600 uppercase">Marca / Modello Ritirato</label>
+                                <input type="text" id="raee_marca_modello" placeholder="Es. Samsung AR35" class="w-full h-11 text-xs border border-slate-200 rounded-xl px-3 outline-none" oninput="syncRaeeToPrint()">
+                            </div>
+                            <div class="space-y-1">
+                                <label class="block text-xs font-bold text-slate-600 uppercase">Matricola S/N Ritirato</label>
+                                <input type="text" id="raee_matricola" placeholder="Se leggibile o N/D" class="w-full h-11 text-xs border border-slate-200 rounded-xl px-3 font-mono outline-none" oninput="syncRaeeToPrint()">
+                            </div>
+                            <div class="space-y-1">
+                                <label class="block text-xs font-bold text-slate-600 uppercase">Note Ritiro RAEE</label>
+                                <input type="text" id="raee_note" placeholder="Es. Smontato e ritirato completo" class="w-full h-11 text-xs border border-slate-200 rounded-xl px-3 outline-none" oninput="syncRaeeToPrint()">
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -892,6 +1026,20 @@
                         <ul id="prt_extra_ul" class="space-y-0.5"></ul>
                     </div>
 
+                    <div id="prt_raee_box" class="hidden border border-amber-300 bg-amber-50/60 p-2 rounded text-[9.5px] space-y-1">
+                        <div class="flex justify-between items-center font-bold text-amber-950 uppercase border-b border-amber-200 pb-0.5 text-[9px]">
+                            <span><i class="fas fa-recycle mr-1"></i>Ritiro RAEE in Sostituzione</span>
+                            <span id="prt_raee_num" class="font-mono font-black text-amber-900">N° RAEE: -</span>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-0.5 text-[9.5px]">
+                            <p><strong>Punto Vendita:</strong> <span id="prt_raee_pv">-</span></p>
+                            <p><strong>Tipologia:</strong> <span id="prt_raee_tipo">-</span></p>
+                            <p><strong>Apparecchio:</strong> <span id="prt_raee_app">-</span></p>
+                            <p><strong>Matricola S/N:</strong> <span id="prt_raee_sn" class="font-mono">-</span></p>
+                        </div>
+                        <p class="text-[9px] text-amber-900"><strong>Note RAEE:</strong> <span id="prt_raee_note">-</span></p>
+                    </div>
+
                     <div>
                         <div class="font-bold text-slate-800 uppercase text-[9.5px] border-b border-slate-300 pb-0.5 mb-1" id="prt_section_2_title">2. Apparecchiature</div>
                         <table class="w-full text-left border-collapse border border-slate-300 text-[9.5px]">
@@ -966,6 +1114,7 @@
                     <select id="history_type_filter" onchange="renderHistoryTable()" class="h-10 text-xs font-bold border border-slate-200 rounded-xl px-3 bg-white text-slate-700 outline-none">
                         <option value="all">Tutti i documenti</option>
                         <option value="report">Solo Report</option>
+                        <option value="raee">Solo Ritiri RAEE</option>
                         <option value="daily">Solo Resoconti</option>
                     </select>
                 </div>
@@ -975,7 +1124,7 @@
 
         <!-- TAB: IMPOSTAZIONI -->
         <section id="tab-settings" class="hidden space-y-4 no-print">
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
                 <div id="admin-tech-management-box" class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200/80 space-y-4">
                     <h2 class="text-sm font-bold text-slate-800 border-b border-slate-100 pb-3 flex items-center gap-2">
                         <i class="fas fa-users-gear text-iltRed"></i> Gestione Utenti (Firebase Auth)
@@ -1039,6 +1188,34 @@
                             <input type="password" id="gemini_api_key" placeholder="AIzaSy..." class="w-full h-11 text-xs border border-slate-200 rounded-xl px-3 font-mono outline-none">
                         </div>
                         <button onclick="saveApiKey()" class="h-10 bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs px-4 rounded-xl transition shadow active:scale-95">Salva Chiave API</button>
+                    </div>
+                </div>
+
+                <div id="admin-stores-management-box" class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200/80 space-y-4">
+                    <h2 class="text-sm font-bold text-slate-800 border-b border-slate-100 pb-3 flex items-center gap-2">
+                        <i class="fas fa-store text-amber-600"></i> Gestione Punti Vendita
+                    </h2>
+                    <form onsubmit="handleAddStore(event)" class="space-y-3 bg-slate-50 p-4 rounded-2xl border border-slate-100">
+                        <h3 class="text-xs font-bold text-slate-700 uppercase"><i class="fas fa-plus-circle text-amber-600 mr-1"></i> Nuovo Punto Vendita</h3>
+                        <div class="space-y-1">
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase">Nome Punto Vendita / Rivenditore</label>
+                            <input type="text" id="new_store_name" required placeholder="Es. MediaWorld / Expert Cascino Palermo" class="w-full h-10 text-xs border border-slate-200 rounded-xl px-3 bg-white outline-none focus:ring-2 focus:ring-amber-500">
+                        </div>
+                        <div class="space-y-1">
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase">Sede / Note (Opzionale)</label>
+                            <input type="text" id="new_store_note" placeholder="Es. Centro Commerciale / Via..." class="w-full h-10 text-xs border border-slate-200 rounded-xl px-3 bg-white outline-none focus:ring-2 focus:ring-amber-500">
+                        </div>
+                        <button type="submit" class="w-full h-10 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-xl transition shadow flex items-center justify-center gap-1.5 active:scale-95">
+                            <i class="fas fa-plus"></i> Aggiungi Punto Vendita
+                        </button>
+                    </form>
+
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-xs font-bold text-slate-700 uppercase">Punti Vendita Attivi</h3>
+                            <span id="raee-counter-display" class="text-[10px] font-mono font-bold bg-amber-100 text-amber-900 px-2 py-0.5 rounded-full">Progressivo RAEE: #0</span>
+                        </div>
+                        <div id="stores-list" class="divide-y divide-slate-100 border border-slate-100 rounded-2xl bg-slate-50/40"></div>
                     </div>
                 </div>
             </div>
@@ -1118,6 +1295,10 @@
         let globalPreReports = [];
         let globalHistoryReports = [];
         let usersCache = [];
+        let storesCache = [];
+        let globalRaeePickups = [];
+        let currentRaeeNumber = null;
+        let currentRaeePickupId = null;
 
         const CHECKLIST_PROFESSIONAL = [
             "Tenuta azoto (min. 42 bar) OK",
@@ -1234,6 +1415,7 @@
 
             const badge = document.getElementById('photos-count-badge');
             if (badge) badge.innerText = `${count} / 4 Foto`;
+            syncRaeeToPrint();
             syncPhotosToPrint();
         }
 
@@ -1646,6 +1828,8 @@
             document.getElementById('admin-logo-box').classList.toggle('hidden', !isAdmin);
             document.getElementById('btn-save-prereport').classList.toggle('hidden', !isAdmin);
 
+            loadStoresData();
+            listenRaeePickups();
             if (isAdmin) {
                 loadUsersData();
             } else {
@@ -1914,9 +2098,15 @@
                 const proceed = confirm(addrCheckPre.message + '\n\nVuoi salvare comunque questo indirizzo?');
                 if (!proceed) return;
             }
+            const raeePayload = getRaeeFormData();
             try {
-                await window.FB.addDoc(window.FB.collection(window.FB.db, "prereports"), prereportData);
-                showToast("Incarico salvato!", 'success');
+                if (raeePayload.enabled) {
+                    const allocated = await allocateNextRaeeNumberAndSavePreReport(prereportData, raeePayload);
+                    showToast(`Incarico assegnato con N° RAEE progressivo #${allocated.raeeNumber}!`, 'success');
+                } else {
+                    await window.FB.addDoc(window.FB.collection(window.FB.db, "prereports"), prereportData);
+                    showToast("Incarico salvato!", 'success');
+                }
                 try { localStorage.removeItem('ilt_mobile_draft'); } catch (_) {}
                 editingReportId = null;
                 editingDailyId = null;
@@ -2005,17 +2195,27 @@
                 const proceed = confirm(addrCheckRep.message + '\n\nVuoi salvare comunque questo indirizzo?');
                 if (!proceed) return;
             }
+            const raeePayload = getRaeeFormData();
+            let savedReportId = editingReportId;
             try {
                 if (editingReportId) {
                     await window.FB.updateDoc(window.FB.doc(window.FB.db, "reports", editingReportId), reportData);
                     editingReportId = null;
                     showToast("Report aggiornato nello Storico!", "success");
                 } else {
-                    await window.FB.addDoc(window.FB.collection(window.FB.db, "reports"), reportData);
+                    const addedDoc = await window.FB.addDoc(window.FB.collection(window.FB.db, "reports"), reportData);
+                    savedReportId = addedDoc.id;
                     showToast("Report salvato nello Storico!", "success");
                 }
+                if (raeePayload.enabled) {
+                    const raeeRes = await finalizeRaeePickupOnReportClose(reportData, savedReportId, raeePayload);
+                    if (raeeRes && raeeRes.raeeNumber) {
+                        showToast(`Creato Ritiro RAEE progressivo #${raeeRes.raeeNumber}!`, "success");
+                    }
+                }
+                let matchedPre = null;
                 if (reportData.num) {
-                    const matchedPre = globalPreReports.find(p => p.doc_num === reportData.num);
+                    matchedPre = globalPreReports.find(p => p.doc_num === reportData.num);
                     if (matchedPre && matchedPre.id) {
                         try {
                             await window.FB.updateDoc(window.FB.doc(window.FB.db, "prereports", matchedPre.id), { status: 'completato' });
@@ -2025,6 +2225,13 @@
                 try { localStorage.removeItem('ilt_mobile_draft'); } catch (_) {}
                 resetForm();
                 switchTab('history');
+                openWhatsAppFeedbackPrompt({
+                    cliente: reportData.cliente,
+                    docNum: reportData.num,
+                    indirizzo: reportData.cliente_indirizzo || matchedPre?.cliente_indirizzo || '',
+                    tecnico: reportData.tecnico || matchedPre?.assigned_name || '',
+                    tel: reportData.cliente_tel || matchedPre?.cliente_tel || ''
+                });
             } catch (e) {
                 showToast("Errore salvataggio: " + e.message, 'error');
             }
@@ -2330,6 +2537,7 @@
                 });
             }
 
+            populateRaeeFromPreReportOrDoc(item);
             switchTab('new-report', true, mode);
             syncToPrint();
             showToast('Dati dell’incarico caricati nel report.', 'info');
@@ -3107,7 +3315,25 @@
         }
 
         function exportPDF() {
-            html2pdf().from(document.getElementById('print-area')).save('Report_Intervento.pdf');
+            const printArea = document.getElementById('print-area');
+            const wrapper = document.getElementById('print-area-wrapper');
+            const wasHidden = wrapper && wrapper.classList.contains('hidden');
+            if (wasHidden) wrapper.classList.remove('hidden');
+
+            const rawDocNum = (document.getElementById('doc_num')?.value || 'Report_Intervento').trim().replace(/[^a-zA-Z0-9_-]/g, '_');
+            const opt = {
+                margin: 8,
+                filename: `${rawDocNum}.pdf`,
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { scale: 2, useCORS: true, scrollY: 0 },
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+
+            const restorePreview = () => {
+                if (wasHidden && wrapper) wrapper.classList.add('hidden');
+            };
+
+            html2pdf().from(printArea).set(opt).save().then(restorePreview).catch(restorePreview);
         }
 
         function getGeminiApiKey() {
@@ -3292,7 +3518,9 @@ Dati intervento:
                     <div class="flex items-center justify-between pt-2 border-t border-slate-100 gap-2">
                         <span class="text-[11px] text-slate-400 font-medium truncate"><i class="fas fa-user-circle mr-1"></i> ${t.assigned_name || '-'}</span>
                         <div class="flex items-center gap-1.5 shrink-0">
-                            <button onclick="openTrackingModal('${t.id}')" class="h-9 w-9 bg-slate-100 text-slate-600 rounded-xl flex items-center justify-center"><i class="fas fa-route text-xs"></i></button>
+                            <button onclick="openTrackingModal('${t.id}')" title="Stato avanzamento" class="h-9 w-9 bg-slate-100 text-slate-600 rounded-xl flex items-center justify-center"><i class="fas fa-route text-xs"></i></button>
+                            <button type="button" onclick="copyCustomerTrackingLink('${t.id}')" title="Copia link tracciabilità cliente" class="h-9 w-9 bg-sky-50 hover:bg-sky-100 text-sky-700 rounded-xl flex items-center justify-center transition"><i class="fas fa-link text-xs"></i></button>
+                            <button type="button" onclick="shareCustomerTrackingWhatsApp('${t.id}')" title="Invia link tracciabilità su WhatsApp" class="h-9 w-9 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-xl flex items-center justify-center transition"><i class="fab fa-whatsapp text-sm"></i></button>
                             ${currentStatus === 'assegnato' && window.activeUser.role !== 'admin' ? `<button onclick="updateTaskStatus('${t.id}', 'in_viaggio')" class="h-9 px-3 bg-sky-600 text-white font-bold rounded-xl text-xs">Parti</button>` : ''}
                             ${currentStatus === 'in_viaggio' && window.activeUser.role !== 'admin' ? `<button onclick="updateTaskStatus('${t.id}', 'in_lavorazione')" class="h-9 px-3 bg-amber-500 text-slate-900 font-bold rounded-xl text-xs">Sul Posto</button>` : ''}
                             <button onclick="openPreReportForCompletion('${t.id}')" class="h-9 px-3 bg-emerald-600 text-white font-bold rounded-xl text-xs flex items-center gap-1"><i class="fas fa-edit"></i> Compila</button>
@@ -3395,10 +3623,17 @@ Dati intervento:
         }
         function resetForm() { 
             editingReportId = null;
+            editingDailyId = null;
+            currentRaeeNumber = null;
+            currentRaeePickupId = null;
             const form = document.getElementById('report-form');
             if (form) form.reset();
+            const raeeCb = document.getElementById('raee_enabled');
+            if (raeeCb) raeeCb.checked = false;
+            toggleRaeeModuleUI();
             clearAllReportPhotos();
             initDateAndDoc();
+            populateStoreSelectOptions();
         }
     function saveDailyDraftLocal() {
             const expenses = [];
@@ -3558,7 +3793,27 @@ Dati intervento:
             const searchTerm = (document.getElementById('history_search_input')?.value || '').trim().toLowerCase();
             const typeFilter = document.getElementById('history_type_filter')?.value || 'all';
 
-            const sorted = [...globalHistoryReports].sort((a, b) => {
+            const combinedDocs = [
+                ...globalHistoryReports.map(r => ({ ...r, _docCategory: r.isDailyReport ? 'daily' : 'report' })),
+                ...globalRaeePickups.map(p => ({
+                    id: p.id,
+                    num: `RAEE #${p.raee_number}`,
+                    date: p.date || '',
+                    cliente: p.cliente || 'Cliente',
+                    cliente_indirizzo: p.indirizzo || '',
+                    cliente_tel: p.cliente_tel || '',
+                    cliente_email: p.cliente_email || '',
+                    tipo: `Ritiro RAEE (${p.punto_vendita || 'Punto Vendita N/D'})`,
+                    tecnico: p.tecnico || '-',
+                    extraTotal: '-',
+                    created_at: p.created_at || '',
+                    _docCategory: 'raee',
+                    isRaeePickup: true,
+                    raeeData: p
+                }))
+            ];
+
+            const sorted = combinedDocs.sort((a, b) => {
                 const dateA = a.date || '';
                 const dateB = b.date || '';
                 if (dateA !== dateB) return dateB.localeCompare(dateA);
@@ -3566,8 +3821,9 @@ Dati intervento:
             });
 
             const filtered = sorted.filter(r => {
-                if (typeFilter === 'daily' && !r.isDailyReport) return false;
-                if (typeFilter === 'report' && r.isDailyReport) return false;
+                if (typeFilter === 'daily' && r._docCategory !== 'daily') return false;
+                if (typeFilter === 'report' && r._docCategory !== 'report') return false;
+                if (typeFilter === 'raee' && r._docCategory !== 'raee') return false;
                 if (!searchTerm) return true;
                 const haystack = [
                     r.num, r.cliente, r.tipo, r.tecnico, r.teamMates, r.vehiclePlate, r.date
@@ -3576,7 +3832,7 @@ Dati intervento:
             });
 
             mobileList.innerHTML = '';
-            if (badge) badge.innerText = globalHistoryReports.length;
+            if (badge) badge.innerText = combinedDocs.length;
             if (totalCount) totalCount.innerText = `${filtered.length} Documenti`;
 
             if (filtered.length === 0) {
@@ -3590,12 +3846,15 @@ Dati intervento:
                 const card = document.createElement('div');
                 card.className = "p-4 space-y-2 hover:bg-slate-50/60 transition border-b border-slate-100 last:border-none";
 
-                const badgeType = r.isDailyReport
-                    ? '<span class="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-md uppercase">Resoconto</span>'
-                    : '<span class="bg-sky-100 text-sky-800 text-[10px] font-bold px-2 py-0.5 rounded-md uppercase">Report</span>';
+                const badgeType = r.isRaeePickup
+                    ? '<span class="bg-amber-100 text-amber-900 text-[10px] font-bold px-2 py-0.5 rounded-md uppercase">RAEE</span>'
+                    : (r.isDailyReport
+                        ? '<span class="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-md uppercase">Resoconto</span>'
+                        : '<span class="bg-sky-100 text-sky-800 text-[10px] font-bold px-2 py-0.5 rounded-md uppercase">Report</span>');
 
+                const deleteFn = r.isRaeePickup ? `deleteRaeePickupCloud('${r.id}')` : `deleteReportCloud('${r.id}')`;
                 const deleteBtnHtml = isAdmin
-                    ? `<button type="button" onclick="deleteReportCloud('${r.id}')" class="h-9 w-9 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-xl flex items-center justify-center transition" title="Elimina Documento"><i class="fas fa-trash text-xs"></i></button>`
+                    ? `<button type="button" onclick="${deleteFn}" class="h-9 w-9 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-xl flex items-center justify-center transition" title="Elimina Documento"><i class="fas fa-trash text-xs"></i></button>`
                     : '';
 
                 card.innerHTML = `
@@ -3625,7 +3884,26 @@ Dati intervento:
         }
 
        function openHistoryDetailModal(id) {
-            const docItem = globalHistoryReports.find(r => r.id === id);
+            let docItem = globalHistoryReports.find(r => r.id === id);
+            if (!docItem) {
+                const p = globalRaeePickups.find(x => x.id === id);
+                if (p) {
+                    docItem = {
+                        id: p.id,
+                        num: `RAEE #${p.raee_number}`,
+                        date: p.date || '',
+                        cliente: p.cliente || 'Cliente',
+                        cliente_indirizzo: p.indirizzo || '',
+                        cliente_tel: p.cliente_tel || '',
+                        cliente_email: p.cliente_email || '',
+                        tipo: `Ritiro RAEE (${p.punto_vendita || 'Punto Vendita N/D'})`,
+                        tecnico: p.tecnico || '-',
+                        extraTotal: '-',
+                        isRaeePickup: true,
+                        raeeData: p
+                    };
+                }
+            }
             if (!docItem) return;
 
             const modal = document.getElementById('history-detail-modal');
@@ -3636,10 +3914,12 @@ Dati intervento:
             const pdfBtn = document.getElementById('hist-det-pdf-btn');
 
             numEl.innerText = docItem.num || 'DOCUMENTO';
-            badge.innerText = docItem.isDailyReport ? 'Resoconto Giornaliero' : 'Report Intervento';
-            badge.className = docItem.isDailyReport
-                ? 'text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-emerald-600 text-white'
-                : 'text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-sky-600 text-white';
+            badge.innerText = docItem.isRaeePickup ? 'Ritiro RAEE' : (docItem.isDailyReport ? 'Resoconto Giornaliero' : 'Report Intervento');
+            badge.className = docItem.isRaeePickup
+                ? 'text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-amber-600 text-white'
+                : (docItem.isDailyReport
+                    ? 'text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-emerald-600 text-white'
+                    : 'text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-sky-600 text-white');
 
             let html = `
                 <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-100 space-y-1.5">
@@ -3672,6 +3952,21 @@ Dati intervento:
                                 ? `<ul class="space-y-1">${fuelList.map(f => `<li class="flex justify-between"><span>${f.desc || '-'}</span><strong>€ ${parseFloat(f.price || 0).toFixed(2)}</strong></li>`).join('')}</ul>`
                                 : `<p class="text-slate-400">Nessun rifornimento</p>`}
                         </div>
+                    </div>
+                `;
+            } else if (docItem.isRaeePickup && docItem.raeeData) {
+                const rd = docItem.raeeData;
+                html += `
+                    <div class="border border-amber-200 bg-amber-50/50 rounded-2xl p-3.5 space-y-1.5">
+                        <div class="font-bold uppercase text-[10px] text-amber-900">Dettaglio Ritiro RAEE</div>
+                        <p><strong>Numero Progressivo RAEE:</strong> <span class="font-mono font-black text-amber-900">#${rd.raee_number || '-'}</span></p>
+                        <p><strong>Punto Vendita:</strong> ${rd.punto_vendita || '-'}</p>
+                        <p><strong>Report Collegato:</strong> <span class="font-mono">${rd.report_num || '-'}</span></p>
+                        <p><strong>Tipologia Ritiro:</strong> ${rd.tipo_ritiro || '-'}</p>
+                        <p><strong>Apparecchio Ritirato:</strong> ${rd.apparecchio || '-'} ${rd.marca_modello ? '(' + rd.marca_modello + ')' : ''}</p>
+                        <p><strong>Matricola S/N:</strong> <span class="font-mono">${rd.matricola || '-'}</span></p>
+                        <p><strong>Stato:</strong> ${rd.status || '-'}</p>
+                        <p><strong>Note:</strong> ${rd.note || '-'}</p>
                     </div>
                 `;
             } else {
@@ -3896,6 +4191,7 @@ Dati intervento:
 
             reportPhotos = normalizeReportPhotos(docItem.photos);
             renderReportPhotosUI();
+            populateRaeeFromPreReportOrDoc(docItem);
             syncToPrint();
             closeHistoryDetailModal();
             switchTab('new-report', true, mode);
@@ -3906,7 +4202,10 @@ Dati intervento:
             document.getElementById('history-detail-modal')?.classList.add('hidden');
         }
 
+        let appUIInitialized = false;
         function initAppUI() {
+            if (appUIInitialized) return;
+            appUIInitialized = true;
             initLogo();
             initDateAndDoc();
             setupCanvas('canvas-tecnico');
@@ -3918,6 +4217,10 @@ Dati intervento:
             addDailyExpenseRow();
             addDailyFuelRow();
             restoreDraftFromLocal();
+            if (window.activeUser && document.getElementById('nome_tecnico') && !document.getElementById('nome_tecnico').value) {
+                document.getElementById('nome_tecnico').value = window.activeUser.name || '';
+                syncToPrint();
+            }
 
             const fabBtn = document.getElementById('ai-helper-fab');
             if (fabBtn && !fabBtn.dataset.bound) {
@@ -3945,7 +4248,1280 @@ Dati intervento:
             updateDailyTotals();
         }
 
-        document.addEventListener('DOMContentLoaded', initAppUI);
+
+        // --- TRACCIABILITÀ CONSEGNE: CODA, ETA E VISTA CLIENTE ---
+
+        let lastTrackedTaskForWhatsApp = null;
+
+        function formatPhoneForWhatsApp(rawPhone) {
+            if (!rawPhone) return '';
+            let digits = String(rawPhone).replace(/[^\d+]/g, '');
+            if (digits.startsWith('+')) digits = digits.slice(1);
+            if (digits.startsWith('00')) digits = digits.slice(2);
+            if (digits.length === 10 && digits.startsWith('3')) {
+                digits = '39' + digits;
+            }
+            return digits;
+        }
+
+        const ILT_GOOGLE_REVIEW_URL = "https://www.google.com/maps/place/ILT+LOGISTICS+SRL/@38.0897818,13.3806769,17z/data=!4m8!3m7!1s0x1319e5c96f6e060b:0xe32bac49c42d6f7!8m2!3d38.0897776!4d13.3832518!9m1!1b1!16s%2Fg%2F11nb4bm0qs?entry=ttu&g_ep=EgoyMDI2MTEyMy4wIKXMDSoASAFQAw%3D%3D";
+
+        async function buildWhatsAppTrackingMessage(task, allPreReports = globalPreReports) {
+            const url = getCustomerTrackingUrl(task);
+            const metrics = await computeDeliveryTrackingMetrics(task, allPreReports);
+            const status = metrics.status;
+            const operatorName = task.assigned_name || (window.activeUser && (window.activeUser.name || window.activeUser.email)) || 'Squadra ILT Logistics';
+            const addressLine = task.cliente_indirizzo ? `Indirizzo: ${task.cliente_indirizzo}` : '';
+            const operatorLine = `Operatore incaricato: ${operatorName}`;
+
+            let summaryLine = '';
+            if (status === 'completato') {
+                summaryLine = 'Stato: Intervento/consegna completata.';
+            } else if (status === 'in_lavorazione') {
+                summaryLine = 'Stato: Operatore attualmente in lavorazione/sul posto.';
+            } else {
+                const stopsPart = metrics.stopsAhead === 0
+                    ? 'sei la prossima tappa'
+                    : (metrics.stopsAhead === 1 ? 'manca 1 consegna prima della tua' : `mancano ${metrics.stopsAhead} consegne prima della tua`);
+                summaryLine = `Stato: ${getStatusMeta(status).label} • ${stopsPart} • Stima arrivo: ~${metrics.etaMinutes} min (intorno alle ${metrics.etaTimeStr}).`;
+            }
+
+            const lines = [
+                `Buongiorno ${task.cliente_nome || 'Cliente'}, ecco il link per seguire in tempo reale la tua consegna/intervento (${task.doc_num || ''}) con ILT Logistics:`,
+                url,
+                addressLine,
+                operatorLine,
+                summaryLine
+            ].filter(Boolean);
+
+            return lines.join('\n');
+        }
+
+        function buildWhatsAppFeedbackMessage(info = {}) {
+            const clientName = info.cliente || 'Cliente';
+            const docNum = info.docNum || '';
+            const address = info.indirizzo || '';
+            const operatorName = info.tecnico || 'Operatore ILT Logistics';
+
+            return [
+                `Buongiorno ${clientName}, grazie per aver scelto ILT Logistics S.r.l.${docNum ? ' (' + docNum + ')' : ''}.`,
+                address ? `Indirizzo intervento/consegna: ${address}` : '',
+                `Operatore: ${operatorName}`,
+                `Ci farebbe molto piacere ricevere un tuo feedback qui:`,
+                ILT_GOOGLE_REVIEW_URL
+            ].filter(Boolean).join('\n');
+        }
+
+        function openWhatsAppFeedbackPrompt(info = {}) {
+            const rawTel = info.tel || '';
+            const waPhone = formatPhoneForWhatsApp(rawTel);
+            const message = buildWhatsAppFeedbackMessage(info);
+            const waUrl = waPhone
+                ? `https://wa.me/${waPhone}?text=${encodeURIComponent(message)}`
+                : `https://wa.me/?text=${encodeURIComponent(message)}`;
+
+            const confirmed = confirm(
+                `Intervento salvato e chiuso!\n\nVuoi inviare ora al cliente (${info.cliente || 'Cliente'}) il messaggio WhatsApp per il rilascio del feedback?`
+            );
+            if (confirmed) {
+                window.open(waUrl, '_blank', 'noopener,noreferrer');
+                showToast(waPhone ? `Apertura WhatsApp feedback verso ${rawTel}...` : 'Apertura WhatsApp con richiesta feedback...', 'success');
+            }
+        }
+
+        async function shareCustomerTrackingWhatsApp(taskId) {
+            const task = globalPreReports.find(p => p.id === taskId);
+            if (!task) return;
+            lastTrackedTaskForWhatsApp = task;
+
+            const message = await buildWhatsAppTrackingMessage(task, globalPreReports);
+            const waPhone = formatPhoneForWhatsApp(task.cliente_tel || '');
+            const waUrl = waPhone
+                ? `https://wa.me/${waPhone}?text=${encodeURIComponent(message)}`
+                : `https://wa.me/?text=${encodeURIComponent(message)}`;
+
+            window.open(waUrl, '_blank', 'noopener,noreferrer');
+            showToast(waPhone ? `Apertura WhatsApp verso ${task.cliente_tel}...` : 'Apertura WhatsApp con link di tracciabilità...', 'success');
+        }
+
+        async function shareCurrentClientTrackerWhatsApp() {
+            const code = (document.getElementById('client_track_code_input')?.value || '').trim().toUpperCase();
+            const match = lastTrackedTaskForWhatsApp || globalPreReports.find(item =>
+                (item.doc_num || '').toUpperCase() === code ||
+                (item.tracking_code || '').toUpperCase() === code ||
+                item.id.toUpperCase() === code
+            );
+            if (match) {
+                await shareCustomerTrackingWhatsApp(match.id);
+                return;
+            }
+            const currentUrl = getCustomerTrackingUrl({ doc_num: code || '' });
+            const msg = `Ecco il link per seguire la consegna ${code ? '(' + code + ') ' : ''}in tempo reale con ILT Logistics:\n${currentUrl}`;
+            window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+        }
+
+        let activeClientTrackerUnsub = null;
+
+        function isPublicTrackingRoute() {
+            try {
+                const params = new URLSearchParams(window.location.search);
+                return Boolean(params.get('track') || params.get('code'));
+            } catch (_) {
+                return false;
+            }
+        }
+
+        function getCustomerTrackingUrl(task) {
+            const code = encodeURIComponent(task.tracking_code || task.doc_num || task.id);
+            const baseUrl = `${window.location.origin}${window.location.pathname}`;
+            return `${baseUrl}?track=${code}`;
+        }
+
+        async function copyCustomerTrackingLink(taskId) {
+            const task = globalPreReports.find(p => p.id === taskId);
+            if (!task) return;
+            const url = getCustomerTrackingUrl(task);
+            try {
+                await navigator.clipboard.writeText(url);
+                showToast(`Link tracciabilità copiato (${task.doc_num}).`, 'success');
+            } catch (_) {
+                prompt('Copia il link di tracciabilità per il cliente:', url);
+            }
+        }
+
+        function estimateTaskDurationMinutes(task) {
+            const mode = (task.mode || '').toLowerCase();
+            const tipo = (task.tipo_intervento || '').toLowerCase();
+            if (mode === 'base' || tipo.includes('consegna') || tipo.includes('raee') || tipo.includes('ritiro')) {
+                return 20;
+            }
+            if (mode === 'caldaia' || tipo.includes('caldaia') || tipo.includes('fumi')) {
+                return 60;
+            }
+            if (tipo.includes('sopralluogo')) {
+                return 30;
+            }
+            return 75;
+        }
+
+        function sortQueueTasks(tasks) {
+            return [...tasks].sort((a, b) => {
+                const ordA = typeof a.priority_order === 'number' ? a.priority_order : 9999;
+                const ordB = typeof b.priority_order === 'number' ? b.priority_order : 9999;
+                if (ordA !== ordB) return ordA - ordB;
+                const timeA = (a.doc_time || '23:59').trim();
+                const timeB = (b.doc_time || '23:59').trim();
+                if (timeA !== timeB) return timeA.localeCompare(timeB);
+                return (a.created_at || '').localeCompare(b.created_at || '');
+            });
+        }
+
+        async function fetchRoadTravelMinutes(fromAddr, toAddr, fromCoords = null, toCoords = null) {
+            if (!fromAddr && !fromCoords) return 20;
+            if (!toAddr && !toCoords) return 20;
+
+            try {
+                let start = fromCoords;
+                let end = toCoords;
+
+                if (!start && fromAddr) {
+                    const r1 = await fetch(`https://nominatim.openstreetmap.org/search?format=json&countrycodes=it&limit=1&q=${encodeURIComponent(fromAddr)}`);
+                    const d1 = await r1.json();
+                    if (Array.isArray(d1) && d1[0]) start = { lat: parseFloat(d1[0].lat), lon: parseFloat(d1[0].lon) };
+                }
+                if (!end && toAddr) {
+                    const r2 = await fetch(`https://nominatim.openstreetmap.org/search?format=json&countrycodes=it&limit=1&q=${encodeURIComponent(toAddr)}`);
+                    const d2 = await r2.json();
+                    if (Array.isArray(d2) && d2[0]) end = { lat: parseFloat(d2[0].lat), lon: parseFloat(d2[0].lon) };
+                }
+
+                if (start && end && !Number.isNaN(start.lat) && !Number.isNaN(end.lat)) {
+                    const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${start.lon},${start.lat};${end.lon},${end.lat}?overview=false`;
+                    const resp = await fetch(osrmUrl);
+                    if (resp.ok) {
+                        const json = await resp.json();
+                        const sec = json?.routes?.[0]?.duration;
+                        if (typeof sec === 'number' && sec > 0) {
+                            return Math.max(5, Math.round(sec / 60));
+                        }
+                    }
+                }
+            } catch (_) {}
+
+            const a = (fromAddr || '').toLowerCase();
+            const b = (toAddr || '').toLowerCase();
+            if (a && b && a === b) return 5;
+            return 25;
+        }
+
+        async function computeDeliveryTrackingMetrics(targetTask, allPreReports) {
+            const status = targetTask.status || 'assegnato';
+            const sameDay = allPreReports.filter(p =>
+                (p.status || 'assegnato') !== 'completato' &&
+                (!targetTask.doc_date || !p.doc_date || p.doc_date === targetTask.doc_date) &&
+                (!targetTask.assigned_uid || p.assigned_uid === targetTask.assigned_uid)
+            );
+
+            const queue = sortQueueTasks(sameDay.length > 0 ? sameDay : [targetTask]);
+            const idxInQueue = Math.max(0, queue.findIndex(t => t.id === targetTask.id));
+
+            let stopsAhead = 0;
+            if (status === 'completato' || status === 'in_lavorazione' || status === 'in_viaggio') {
+                stopsAhead = 0;
+            } else {
+                const firstTask = queue[0];
+                const firstActive = firstTask && (firstTask.status === 'in_lavorazione' || firstTask.status === 'in_viaggio');
+                stopsAhead = firstActive ? Math.max(0, idxInQueue - 1) : idxInQueue;
+            }
+
+            let totalMinutes = 0;
+            const precedingTasks = queue.slice(0, idxInQueue);
+
+            for (let i = 0; i < precedingTasks.length; i++) {
+                const prev = precedingTasks[i];
+                let stepDur = estimateTaskDurationMinutes(prev);
+                if (prev.status === 'in_lavorazione') {
+                    stepDur = Math.max(15, Math.round(stepDur * 0.5));
+                }
+                totalMinutes += stepDur;
+            }
+
+            const activeLead = precedingTasks.find(t => t.status === 'in_viaggio' || t.status === 'in_lavorazione') || precedingTasks[precedingTasks.length - 1];
+            const originAddr = (targetTask.technician_coords && typeof targetTask.technician_coords.lat === 'number')
+                ? ''
+                : (activeLead?.cliente_indirizzo || 'Viale della Regione Siciliana Sud Est 5161, Palermo');
+            const originCoords = (targetTask.technician_coords && typeof targetTask.technician_coords.lat === 'number')
+                ? { lat: targetTask.technician_coords.lat, lon: targetTask.technician_coords.lng }
+                : null;
+
+            const travelMins = status === 'in_lavorazione'
+                ? 0
+                : await fetchRoadTravelMinutes(originAddr, targetTask.cliente_indirizzo || '', originCoords, null);
+
+            if (status !== 'in_lavorazione') {
+                totalMinutes += travelMins;
+            }
+
+            const etaDate = new Date(Date.now() + totalMinutes * 60000);
+            const etaTimeStr = etaDate.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+
+            return {
+                status,
+                positionInQueue: idxInQueue + 1,
+                totalInQueue: queue.length,
+                stopsAhead,
+                etaMinutes: status === 'completato' ? 0 : totalMinutes,
+                etaTimeStr,
+                travelMins
+            };
+        }
+
+        function getStatusMeta(status) {
+            switch (status) {
+                case 'in_viaggio':
+                    return { label: 'In Viaggio verso di te', badgeClass: 'bg-sky-100 text-sky-800', icon: 'fa-truck-fast' };
+                case 'in_lavorazione':
+                    return { label: 'Operatore sul posto / In lavorazione', badgeClass: 'bg-purple-100 text-purple-800', icon: 'fa-screwdriver-wrench' };
+                case 'completato':
+                    return { label: 'Consegna / Intervento Completato', badgeClass: 'bg-emerald-100 text-emerald-800', icon: 'fa-circle-check' };
+                default:
+                    return { label: 'In Programma', badgeClass: 'bg-amber-100 text-amber-800', icon: 'fa-clock' };
+            }
+        }
+
+        async function renderCustomerTrackerPayload(task, allPreReports) {
+            lastTrackedTaskForWhatsApp = task;
+            const body = document.getElementById('client-trk-body');
+            if (!body) return;
+
+            const metrics = await computeDeliveryTrackingMetrics(task, allPreReports);
+            const meta = getStatusMeta(metrics.status);
+
+            let stopsText = '';
+            if (metrics.status === 'completato') {
+                stopsText = 'Consegna già completata';
+            } else if (metrics.status === 'in_lavorazione') {
+                stopsText = 'Il tecnico è già sul posto con te';
+            } else if (metrics.stopsAhead === 0) {
+                stopsText = 'Nessuna consegna prima della tua (sei il prossimo)';
+            } else if (metrics.stopsAhead === 1) {
+                stopsText = 'Manca 1 consegna prima della tua';
+            } else {
+                stopsText = `Mancano ${metrics.stopsAhead} consegne prima della tua`;
+            }
+
+            let etaBlockHtml = '';
+            if (metrics.status === 'completato') {
+                etaBlockHtml = `
+                    <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 text-emerald-900">
+                        <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Esito</div>
+                        <div class="text-base font-extrabold mt-0.5">Intervento / consegna conclusa</div>
+                    </div>
+                `;
+            } else if (metrics.status === 'in_lavorazione') {
+                etaBlockHtml = `
+                    <div class="bg-purple-50 border border-purple-200 rounded-2xl p-4 text-purple-900">
+                        <div class="text-[11px] font-bold uppercase tracking-wider text-purple-700">Stato Attuale</div>
+                        <div class="text-base font-extrabold mt-0.5">Attività in corso presso l'indirizzo</div>
+                    </div>
+                `;
+            } else {
+                etaBlockHtml = `
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="bg-sky-50 border border-sky-200 rounded-2xl p-3.5">
+                            <div class="text-[10px] font-bold uppercase tracking-wider text-sky-700">Tempo Stimato</div>
+                            <div class="text-xl font-black text-slate-900 mt-1">~${metrics.etaMinutes} min</div>
+                            <div class="text-[11px] text-sky-800 font-semibold mt-0.5">Arrivo stimato ~${metrics.etaTimeStr}</div>
+                        </div>
+                        <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3.5">
+                            <div class="text-[10px] font-bold uppercase tracking-wider text-amber-800">Consegne Prima</div>
+                            <div class="text-xl font-black text-slate-900 mt-1">${metrics.stopsAhead}</div>
+                            <div class="text-[11px] text-amber-900 font-semibold mt-0.5">${metrics.stopsAhead === 0 ? 'Prossima tappa' : (metrics.stopsAhead === 1 ? '1 tappa in attesa' : `${metrics.stopsAhead} tappe in attesa`)}</div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            body.innerHTML = `
+                <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="font-mono font-extrabold text-iltRed text-xs">${task.doc_num || '-'}</span>
+                        <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase ${meta.badgeClass}">
+                            <i class="fas ${meta.icon} mr-1"></i>${meta.label}
+                        </span>
+                    </div>
+                    <div class="text-sm font-extrabold text-slate-800">${task.cliente_nome || 'Cliente'}</div>
+                    <div class="text-[11px] text-slate-600 flex items-start gap-1.5">
+                        <i class="fas fa-location-dot text-rose-500 mt-0.5"></i>
+                        <span>${task.cliente_indirizzo || 'Indirizzo confermato'}</span>
+                    </div>
+                </div>
+
+                ${etaBlockHtml}
+
+                <div class="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-1.5">
+                    <div class="text-[11px] font-bold text-slate-800 flex items-center gap-1.5">
+                        <i class="fas fa-list-ol text-sky-600"></i>
+                        <span>${stopsText}</span>
+                    </div>
+                    <p class="text-[11px] text-slate-500">
+                        Servizio: <strong>${task.tipo_intervento || 'Consegna / Intervento'}</strong>
+                        ${task.doc_date ? ` • Data: <strong>${formatDateToIT(task.doc_date)}</strong>` : ''}
+                        ${task.doc_time ? ` • Ora: <strong>${task.doc_time}</strong>` : ''}
+                    </p>
+                    <p class="text-[11px] text-slate-500">
+                        Operatore assegnato: <strong>${task.assigned_name || 'Squadra ILT Logistics'}</strong>
+                    </p>
+                </div>
+
+                <div class="pt-1">
+                    <button type="button" onclick="shareCurrentClientTrackerWhatsApp()" class="w-full h-11 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs rounded-xl shadow flex items-center justify-center gap-2 transition active:scale-[0.99]">
+                        <i class="fab fa-whatsapp text-base"></i> Condividi Link su WhatsApp
+                    </button>
+                </div>
+
+                <p class="text-[10px] text-slate-400 text-center">
+                    Aggiornamento automatico in tempo reale • I tempi di arrivo sono stime indicative soggette a traffico e durata degli interventi.
+                </p>
+            `;
+        }
+
+        function openClientTrackerByCode(rawCode) {
+            const code = (rawCode || '').trim().toUpperCase();
+            if (!code) return;
+
+            const view = document.getElementById('client-tracker-view');
+            const logoBox = document.getElementById('client-trk-logo');
+            const input = document.getElementById('client_track_code_input');
+            const body = document.getElementById('client-trk-body');
+
+            if (logoBox) logoBox.innerHTML = RAW_SVG_LOGO;
+            if (input) input.value = code;
+            if (view) view.classList.remove('hidden');
+
+            if (body) {
+                body.innerHTML = `<div class="py-8 text-center text-slate-500"><i class="fas fa-circle-notch fa-spin mr-1.5"></i>Ricerca consegna <strong>${code}</strong> in tempo reale...</div>`;
+            }
+
+            if (activeClientTrackerUnsub) {
+                try { activeClientTrackerUnsub(); } catch (_) {}
+                activeClientTrackerUnsub = null;
+            }
+
+            if (window.FB && window.FB.onSnapshot) {
+                activeClientTrackerUnsub = window.FB.onSnapshot(
+                    window.FB.collection(window.FB.db, 'prereports'),
+                    async (snap) => {
+                        const allDocs = [];
+                        snap.forEach(d => allDocs.push({ id: d.id, ...d.data() }));
+                        const match = allDocs.find(item =>
+                            (item.doc_num || '').toUpperCase() === code ||
+                            (item.tracking_code || '').toUpperCase() === code ||
+                            item.id.toUpperCase() === code
+                        );
+                        if (!match) {
+                            if (body) {
+                                body.innerHTML = `<div class="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-center">Nessuna consegna trovata con codice <strong>${code}</strong>. Controlla il codice indicato sul messaggio o sulla ricevuta.</div>`;
+                            }
+                            return;
+                        }
+                        await renderCustomerTrackerPayload(match, allDocs);
+                    },
+                    () => {
+                        if (body) {
+                            body.innerHTML = `<div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 text-center">Impossibile aggiornare la tracciabilità al momento. Riprova tra poco.</div>`;
+                        }
+                    }
+                );
+            }
+        }
+
+        function handleClientTrackSubmit(e) {
+            e.preventDefault();
+            const val = document.getElementById('client_track_code_input')?.value || '';
+            if (!val.trim()) {
+                showToast('Inserisci il codice della consegna.', 'info');
+                return;
+            }
+            try {
+                const url = new URL(window.location.href);
+                url.searchParams.set('track', val.trim().toUpperCase());
+                window.history.replaceState({}, '', url.toString());
+            } catch (_) {}
+            openClientTrackerByCode(val.trim());
+        }
+
+        function closeClientTrackerView() {
+            document.getElementById('client-tracker-view')?.classList.add('hidden');
+            if (activeClientTrackerUnsub) {
+                try { activeClientTrackerUnsub(); } catch (_) {}
+                activeClientTrackerUnsub = null;
+            }
+            try {
+                const url = new URL(window.location.href);
+                if (url.searchParams.has('track') || url.searchParams.has('code')) {
+                    url.searchParams.delete('track');
+                    url.searchParams.delete('code');
+                    window.history.replaceState({}, '', url.toString());
+                }
+            } catch (_) {}
+        }
+
+
+
+
+        // --- PUNTI VENDITA & RITIRO RAEE PROGRESSIVO ---
+
+        function normalizeStoreName(name) {
+            return (name || '').trim().replace(/\s+/g, ' ');
+        }
+
+        async function loadStoresData() {
+            try {
+                const snap = await window.FB.getDocs(window.FB.collection(window.FB.db, "stores"));
+                storesCache = [];
+                snap.forEach(d => {
+                    storesCache.push({ id: d.id, ...d.data() });
+                });
+                storesCache.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'it'));
+            } catch (_) {
+                try {
+                    const localRaw = localStorage.getItem('ilt_stores_cache');
+                    if (localRaw) storesCache = JSON.parse(localRaw) || [];
+                } catch (__) {}
+            }
+            renderStoresList();
+            populateStoreSelectOptions();
+        }
+
+        async function handleAddStore(e) {
+            e.preventDefault();
+            if (!window.activeUser || window.activeUser.role !== 'admin') {
+                showToast('Solo gli amministratori possono gestire i punti vendita.', 'error');
+                return;
+            }
+            const nameInput = document.getElementById('new_store_name');
+            const noteInput = document.getElementById('new_store_note');
+            const name = normalizeStoreName(nameInput?.value || '');
+            const note = (noteInput?.value || '').trim();
+            if (!name) return;
+
+            const exists = storesCache.some(s => (s.name || '').toLowerCase() === name.toLowerCase());
+            if (exists) {
+                showToast('Questo punto vendita è già presente nell’elenco.', 'info');
+                return;
+            }
+
+            const payload = {
+                name,
+                note,
+                active: true,
+                created_at: new Date().toISOString()
+            };
+
+            try {
+                const ref = await window.FB.addDoc(window.FB.collection(window.FB.db, "stores"), payload);
+                storesCache.push({ id: ref.id, ...payload });
+                storesCache.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'it'));
+                try { localStorage.setItem('ilt_stores_cache', JSON.stringify(storesCache)); } catch (_) {}
+                if (nameInput) nameInput.value = '';
+                if (noteInput) noteInput.value = '';
+                renderStoresList();
+                populateStoreSelectOptions(name);
+                showToast(`Punto vendita "${name}" aggiunto!`, 'success');
+            } catch (err) {
+                showToast('Errore salvataggio punto vendita: ' + err.message, 'error');
+            }
+        }
+
+        async function deleteStoreItem(storeId) {
+            if (!window.activeUser || window.activeUser.role !== 'admin') {
+                showToast('Solo gli amministratori possono rimuovere punti vendita.', 'error');
+                return;
+            }
+            if (!confirm('Rimuovere questo punto vendita dall’elenco?')) return;
+            try {
+                await window.FB.deleteDoc(window.FB.doc(window.FB.db, "stores", storeId));
+                storesCache = storesCache.filter(s => s.id !== storeId);
+                try { localStorage.setItem('ilt_stores_cache', JSON.stringify(storesCache)); } catch (_) {}
+                renderStoresList();
+                populateStoreSelectOptions();
+                showToast('Punto vendita rimosso.', 'info');
+            } catch (err) {
+                showToast('Errore rimozione punto vendita: ' + err.message, 'error');
+            }
+        }
+
+        function renderStoresList() {
+            const container = document.getElementById('stores-list');
+            if (!container) return;
+            container.innerHTML = '';
+            if (!storesCache.length) {
+                container.innerHTML = `<div class="p-3 text-center text-slate-400 text-xs">Nessun punto vendita configurato. Aggiungine uno qui sopra.</div>`;
+                return;
+            }
+            const isAdmin = window.activeUser && window.activeUser.role === 'admin';
+            storesCache.forEach(s => {
+                const div = document.createElement('div');
+                div.className = 'p-3 flex items-center justify-between gap-2 text-xs';
+                div.innerHTML = `
+                    <div>
+                        <div class="font-bold text-slate-800">${s.name}</div>
+                        ${s.note ? `<div class="text-[11px] text-slate-400">${s.note}</div>` : ''}
+                    </div>
+                    ${isAdmin ? `<button type="button" onclick="deleteStoreItem('${s.id}')" class="h-8 w-8 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 flex items-center justify-center"><i class="fas fa-trash text-xs"></i></button>` : ''}
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function populateStoreSelectOptions(selectedName = '') {
+            const sel = document.getElementById('rivenditore_select');
+            const input = document.getElementById('rivenditore');
+            if (!sel) return;
+            const currentVal = selectedName || (input ? input.value.trim() : '');
+
+            sel.innerHTML = `<option value="">-- Seleziona Punto Vendita --</option>`;
+            storesCache.forEach(s => {
+                const opt = document.createElement('option');
+                opt.value = s.name;
+                opt.textContent = s.name;
+                sel.appendChild(opt);
+            });
+
+            const customOpt = document.createElement('option');
+            customOpt.value = '__custom__';
+            customOpt.textContent = '+ Inserisci manualmente...';
+            sel.appendChild(customOpt);
+
+            if (currentVal) {
+                const matched = storesCache.find(s => (s.name || '').toLowerCase() === currentVal.toLowerCase());
+                if (matched) {
+                    sel.value = matched.name;
+                    if (input) input.value = matched.name;
+                } else {
+                    sel.value = '__custom__';
+                    if (input) input.value = currentVal;
+                }
+            } else {
+                sel.value = '';
+            }
+        }
+
+        function handleRivenditoreSelectChange() {
+            const sel = document.getElementById('rivenditore_select');
+            const input = document.getElementById('rivenditore');
+            if (!sel || !input) return;
+            if (sel.value === '__custom__') {
+                input.focus();
+            } else {
+                input.value = sel.value;
+            }
+            syncRivenditoreFromInput();
+        }
+
+        function syncRivenditoreFromInput() {
+            const pvInput = document.getElementById('raee_punto_vendita');
+            const rivVal = document.getElementById('rivenditore')?.value || '';
+            if (pvInput && (!pvInput.dataset.manualOverride || pvInput.dataset.manualOverride !== '1')) {
+                pvInput.value = rivVal;
+            }
+            syncToPrint();
+        }
+
+        function toggleRaeeModuleUI() {
+            const enabled = Boolean(document.getElementById('raee_enabled')?.checked);
+            const fieldsBox = document.getElementById('raee-module-fields');
+            const statusBadge = document.getElementById('raee_status_badge');
+            if (fieldsBox) fieldsBox.classList.toggle('hidden', !enabled);
+            if (statusBadge) {
+                statusBadge.classList.toggle('hidden', enabled);
+            }
+            if (enabled) {
+                autofillRaeeFromReport();
+            }
+            syncRaeeToPrint();
+        }
+
+        function autofillRaeeFromReport() {
+            const riv = (document.getElementById('rivenditore')?.value || '').trim();
+            const pvEl = document.getElementById('raee_punto_vendita');
+            if (pvEl && !pvEl.value.trim() && riv) {
+                pvEl.value = riv;
+            }
+
+            const appEl = document.getElementById('raee_apparecchio');
+            const mmEl = document.getElementById('raee_marca_modello');
+            const snEl = document.getElementById('raee_matricola');
+            const assets = typeof getAssetsData === 'function' ? getAssetsData() : [];
+            const first = assets[0] || {};
+            const mode = currentReportMode || 'professional';
+
+            if (appEl && !appEl.value.trim()) {
+                if (mode === 'caldaia') appEl.value = 'Caldaia / Generatore Termico';
+                else if (mode === 'base') appEl.value = first.comp || 'Apparecchio in sostituzione';
+                else appEl.value = 'Climatizzatore';
+            }
+            if (mmEl && !mmEl.value.trim() && (first.comp || first.modello)) {
+                mmEl.value = [first.comp, first.modello].filter(Boolean).join(' ').trim();
+            }
+            if (snEl && !snEl.value.trim()) {
+                const snCandidate = first.sn_ui || first.sn_ue || first.gas || '';
+                if (snCandidate) snEl.value = snCandidate;
+            }
+
+            const progEl = document.getElementById('raee_progressivo');
+            if (progEl) {
+                progEl.value = currentRaeeNumber ? `#${currentRaeeNumber}` : 'Assegnato alla chiusura/assegnazione';
+            }
+        }
+
+        function getRaeeFormData() {
+            const enabled = Boolean(document.getElementById('raee_enabled')?.checked);
+            const puntoVendita = normalizeStoreName(
+                document.getElementById('raee_punto_vendita')?.value ||
+                document.getElementById('rivenditore')?.value ||
+                ''
+            );
+            return {
+                enabled,
+                raeeNumber: currentRaeeNumber,
+                pickupId: currentRaeePickupId,
+                punto_vendita: puntoVendita,
+                tipo_ritiro: document.getElementById('raee_tipo_ritiro')?.value || 'Ritiro 1 contro 1 in sostituzione',
+                apparecchio: (document.getElementById('raee_apparecchio')?.value || '').trim(),
+                marca_modello: (document.getElementById('raee_marca_modello')?.value || '').trim(),
+                matricola: (document.getElementById('raee_matricola')?.value || '').trim(),
+                note: (document.getElementById('raee_note')?.value || '').trim()
+            };
+        }
+
+        function syncRaeeToPrint() {
+            const enabled = Boolean(document.getElementById('raee_enabled')?.checked);
+            const box = document.getElementById('prt_raee_box');
+            const badge = document.getElementById('raee_number_badge');
+            const progEl = document.getElementById('raee_progressivo');
+
+            const numText = currentRaeeNumber ? `#${currentRaeeNumber}` : 'In assegnazione';
+            if (badge) badge.innerText = enabled ? `N° RAEE: ${numText}` : 'N° RAEE: -';
+            if (progEl && enabled) {
+                progEl.value = currentRaeeNumber ? `#${currentRaeeNumber}` : 'Generato all’assegnazione';
+            }
+
+            if (!box) return;
+            if (!enabled) {
+                box.classList.add('hidden');
+                return;
+            }
+            box.classList.remove('hidden');
+            document.getElementById('prt_raee_num').innerText = `N° RAEE: ${numText}`;
+            document.getElementById('prt_raee_pv').innerText = normalizeStoreName(document.getElementById('raee_punto_vendita')?.value || document.getElementById('rivenditore')?.value || '-');
+            document.getElementById('prt_raee_tipo').innerText = document.getElementById('raee_tipo_ritiro')?.value || '-';
+            document.getElementById('prt_raee_app').innerText = [
+                document.getElementById('raee_apparecchio')?.value || '',
+                document.getElementById('raee_marca_modello')?.value || ''
+            ].filter(Boolean).join(' • ') || '-';
+            document.getElementById('prt_raee_sn').innerText = document.getElementById('raee_matricola')?.value || '-';
+            document.getElementById('prt_raee_note').innerText = document.getElementById('raee_note')?.value || '-';
+        }
+
+        async function allocateNextProgressiveRaeeNumber() {
+            const counterRef = window.FB.doc(window.FB.db, "counters", "raee_global");
+            const nextNum = await window.FB.runTransaction(window.FB.db, async (tx) => {
+                const snap = await tx.get(counterRef);
+                const current = snap.exists() ? (parseInt(snap.data().last_number, 10) || 0) : 0;
+                const updated = current + 1;
+                tx.set(counterRef, { last_number: updated, updated_at: new Date().toISOString() }, { merge: true });
+                return updated;
+            });
+            return nextNum;
+        }
+
+        async function allocateNextRaeeNumberAndSavePreReport(prereportData, raeePayload) {
+            const raeeNumber = await allocateNextProgressiveRaeeNumber();
+            const preRef = window.FB.doc(window.FB.collection(window.FB.db, "prereports"));
+            const pickupRef = window.FB.doc(window.FB.collection(window.FB.db, "raee_pickups"));
+
+            const finalPreData = {
+                ...prereportData,
+                raee_enabled: true,
+                raee_number: raeeNumber,
+                raee_pickup_id: pickupRef.id,
+                raee_data: {
+                    raee_number: raeeNumber,
+                    punto_vendita: raeePayload.punto_vendita,
+                    tipo_ritiro: raeePayload.tipo_ritiro,
+                    apparecchio: raeePayload.apparecchio,
+                    marca_modello: raeePayload.marca_modello,
+                    matricola: raeePayload.matricola,
+                    note: raeePayload.note
+                }
+            };
+
+            const pickupRecord = {
+                raee_number: raeeNumber,
+                punto_vendita: raeePayload.punto_vendita,
+                tipo_ritiro: raeePayload.tipo_ritiro,
+                apparecchio: raeePayload.apparecchio,
+                marca_modello: raeePayload.marca_modello,
+                matricola: raeePayload.matricola,
+                note: raeePayload.note,
+                report_num: prereportData.doc_num || '',
+                prereport_id: preRef.id,
+                assigned_uid: prereportData.assigned_uid || '',
+                tecnico: prereportData.assigned_name || '',
+                cliente: prereportData.cliente_nome || '',
+                indirizzo: prereportData.cliente_indirizzo || '',
+                cliente_tel: prereportData.cliente_tel || '',
+                cliente_email: prereportData.cliente_email || '',
+                date: prereportData.doc_date || '',
+                status: 'assegnato',
+                created_at: new Date().toISOString()
+            };
+
+            await Promise.all([
+                window.FB.setDoc(preRef, finalPreData),
+                window.FB.setDoc(pickupRef, pickupRecord)
+            ]);
+
+            return { raeeNumber, prereportId: preRef.id, pickupId: pickupRef.id };
+        }
+
+        async function finalizeRaeePickupOnReportClose(reportData, savedReportId, raeePayload) {
+            const raeeNumber = raeePayload.raeeNumber || await allocateNextProgressiveRaeeNumber();
+            const pickupId = raeePayload.pickupId || null;
+
+            const pickupPayload = {
+                raee_number: raeeNumber,
+                punto_vendita: raeePayload.punto_vendita,
+                tipo_ritiro: raeePayload.tipo_ritiro,
+                apparecchio: raeePayload.apparecchio,
+                marca_modello: raeePayload.marca_modello,
+                matricola: raeePayload.matricola,
+                note: raeePayload.note,
+                report_num: reportData.num || '',
+                report_id: savedReportId || '',
+                tecnico: reportData.tecnico || '',
+                cliente: reportData.cliente || '',
+                indirizzo: reportData.cliente_indirizzo || '',
+                cliente_tel: reportData.cliente_tel || '',
+                cliente_email: reportData.cliente_email || '',
+                date: reportData.date || '',
+                status: 'completato',
+                closed_at: new Date().toISOString()
+            };
+
+            if (pickupId) {
+                await window.FB.setDoc(window.FB.doc(window.FB.db, "raee_pickups", pickupId), {
+                    ...pickupPayload,
+                    created_at: new Date().toISOString()
+                }, { merge: true });
+            } else {
+                const newRef = await window.FB.addDoc(window.FB.collection(window.FB.db, "raee_pickups"), {
+                    ...pickupPayload,
+                    created_at: new Date().toISOString()
+                });
+                if (savedReportId) {
+                    try {
+                        await window.FB.updateDoc(window.FB.doc(window.FB.db, "reports", savedReportId), {
+                            raee_enabled: true,
+                            raee_number: raeeNumber,
+                            raee_pickup_id: newRef.id
+                        });
+                    } catch (_) {}
+                }
+            }
+
+            return { raeeNumber };
+        }
+
+        function populateRaeeFromPreReportOrDoc(item) {
+            const rd = item.raee_data || {};
+            const hasRaee = Boolean(item.raee_enabled || item.raee_number || rd.apparecchio || rd.punto_vendita || rd.matricola);
+            currentRaeeNumber = item.raee_number || rd.raee_number || null;
+            currentRaeePickupId = item.raee_pickup_id || null;
+
+            const cb = document.getElementById('raee_enabled');
+            if (cb) cb.checked = hasRaee;
+            toggleRaeeModuleUI();
+
+            const setRaeeField = (id, val) => {
+                const el = document.getElementById(id);
+                if (el && val !== undefined && val !== null) el.value = val;
+            };
+
+            setRaeeField('raee_progressivo', currentRaeeNumber ? `#${currentRaeeNumber}` : '');
+            setRaeeField('raee_punto_vendita', rd.punto_vendita || item.rivenditore || '');
+            setRaeeField('raee_tipo_ritiro', rd.tipo_ritiro || 'Ritiro 1 contro 1 in sostituzione');
+            setRaeeField('raee_apparecchio', rd.apparecchio || '');
+            setRaeeField('raee_marca_modello', rd.marca_modello || '');
+            setRaeeField('raee_matricola', rd.matricola || '');
+            setRaeeField('raee_note', rd.note || '');
+            setRaeeField('raee_stato_ritiro', item.status === 'completato' ? 'Completato' : (currentRaeeNumber ? 'Assegnato' : 'Bozza'));
+            syncRaeeToPrint();
+        }
+
+        function listenRaeePickups() {
+            const q = window.FB.collection(window.FB.db, "raee_pickups");
+            window.FB.onSnapshot(
+                q,
+                (snap) => {
+                    globalRaeePickups = [];
+                    let maxNum = 0;
+                    snap.forEach(d => {
+                        const data = d.data();
+                        const n = parseInt(data.raee_number, 10) || 0;
+                        if (n > maxNum) maxNum = n;
+                        globalRaeePickups.push({ id: d.id, ...data });
+                    });
+                    const badge = document.getElementById('raee-counter-display');
+                    if (badge) badge.innerText = `Progressivo RAEE: #${maxNum}`;
+                    renderHistoryTable();
+                },
+                () => {}
+            );
+        }
+
+        async function deleteRaeePickupCloud(id) {
+            if (!window.activeUser || window.activeUser.role !== 'admin') {
+                showToast('Solo gli amministratori possono eliminare i ritiri RAEE.', 'error');
+                return;
+            }
+            if (!confirm('Eliminare questo ritiro RAEE dal Cloud?')) return;
+            try {
+                await window.FB.deleteDoc(window.FB.doc(window.FB.db, "raee_pickups", id));
+                showToast('Ritiro RAEE eliminato.', 'success');
+            } catch (e) {
+                showToast('Errore eliminazione RAEE: ' + e.message, 'error');
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            initAppUI();
+            try {
+                const params = new URLSearchParams(window.location.search);
+                const trackParam = params.get('track') || params.get('code');
+                if (trackParam) {
+                    setTimeout(() => openClientTrackerByCode(trackParam), 250);
+                }
+            } catch (_) {}
+        });
+
+        async function handleWorkOrderPdfImport(event) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    if (!window.pdfjsLib) {
+        showToast('Libreria PDF.js non caricata. Ricarica la pagina.', 'error');
+        return;
+    }
+
+    try {
+        showToast('Analisi PDF in corso...', 'info');
+        const arrayBuffer = await file.arrayBuffer();
+        const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+
+        const parsedTasks = [];
+        let sourcePagesCount = 0;
+
+        for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+            try {
+                const page = await pdf.getPage(pageNum);
+                const viewport = page.getViewport({ scale: 1.0 });
+                const textContent = await page.getTextContent();
+
+                const positionedItems = (textContent.items || [])
+                    .filter(it => it && typeof it.str === 'string' && it.str.trim() !== '')
+                    .map(it => {
+                        const tx = it.transform || [1, 0, 0, 1, 0, 0];
+                        return {
+                            str: it.str.replace(/\s+/g, ' ').trim(),
+                            x: tx[4] || 0,
+                            yTop: viewport.height - (tx[5] || 0)
+                        };
+                    });
+
+                if (positionedItems.length === 0) continue;
+
+                const rows = groupPdfItemsIntoRows(positionedItems, 4.5);
+                const flatText = rows.map(r => r.text).join('\n');
+
+                // Esclude pagine di resoconto finale (es. Pag. 9 Resoconto)
+                if (/Resoconto del/i.test(flatText) || /Incasso della giornata/i.test(flatText)) {
+                    continue;
+                }
+
+                const order = parseWorkOrderFromSpatialRows(rows, pageNum);
+                if (!order) continue;
+
+                sourcePagesCount++;
+                const productList = Array.isArray(order.products) && order.products.length > 0
+                    ? order.products
+                    : [{ comp: '', modello: '', qta: '1', ubicazione: order.ubicazione_merce || '' }];
+
+                productList.forEach((prod, idx) => {
+                    const suffix = productList.length > 1 ? ` - Prod. ${idx + 1}` : '';
+                    const baseDocNum = order.chiamata_num || order.doc_num || `DOC-${pageNum}`;
+                    const uniqueDocNum = `${baseDocNum}${suffix}`;
+                    const amountNum = parseFloat(order.importo_previsto || '0') || 0;
+
+                    const singleAsset = {
+                        comp: prod.comp || '',
+                        modello: prod.modello || '',
+                        potenza: prod.qta || '1',
+                        gas: '',
+                        sn_ui: '',
+                        sn_ue: '',
+                        ubicazione: prod.ubicazione || order.ubicazione_merce || ''
+                    };
+
+                    parsedTasks.push({
+                        ...order,
+                        doc_num: uniqueDocNum,
+                        assets: [singleAsset],
+                        extraRows: amountNum > 0 ? [{
+                            desc: `Incasso / Extra (${order.partner || 'Bolla'})`,
+                            price: amountNum.toFixed(2),
+                            mode: 'Contanti'
+                        }] : [],
+                        extraTotal: '€ ' + amountNum.toFixed(2)
+                    });
+                });
+            } catch (pageErr) {
+                console.warn(`Errore lettura pagina ${pageNum}:`, pageErr);
+            }
+        }
+
+        if (parsedTasks.length === 0) {
+            showToast('Nessun foglio di lavoro valido trovato nel PDF.', 'warning');
+            return;
+        }
+
+        const existingDocNums = new Set(
+            (globalPreReports || []).map(p => String(p.doc_num || '').trim().toUpperCase())
+        );
+
+        let createdCount = 0;
+        let skippedCount = 0;
+        let nextOrder = (globalPreReports.filter(p => (p.status || 'assegnato') !== 'completato').length) + 1;
+
+        for (const item of parsedTasks) {
+            const docKey = String(item.doc_num || '').trim().toUpperCase();
+            if (docKey && existingDocNums.has(docKey)) {
+                skippedCount++;
+                continue;
+            }
+
+            const opUpper = (item.operatore || '').toUpperCase();
+            const matchedTech = (usersCache || []).find(u =>
+                opUpper && (u.name || '').toUpperCase().includes(opUpper)
+            ) || window.activeUser || { uid: '', name: item.operatore || 'Tecnico' };
+
+            const partnerNormalized = typeof normalizeStoreName === 'function'
+                ? normalizeStoreName(item.partner || '')
+                : (item.partner || '');
+
+            const prereportData = {
+                doc_num: item.doc_num,
+                doc_date: item.doc_date,
+                doc_time: item.doc_time || '09:00',
+                priority_order: nextOrder++,
+                mode: 'base',
+                assigned_uid: matchedTech.uid || '',
+                assigned_name: matchedTech.name || matchedTech.email || item.operatore || '',
+                created_by: window.activeUser?.uid || '',
+                created_at: new Date().toISOString(),
+                cliente_nome: item.cliente_nome,
+                cliente_indirizzo: item.cliente_indirizzo,
+                cliente_cf: '',
+                cliente_email: '',
+                cliente_tel: item.cliente_tel,
+                referente_loco: '',
+                note_logistiche: item.note_logistiche,
+                note_operative_admin: item.note_operative_admin,
+                rivenditore: partnerNormalized,
+                num_scontrino: item.bolla_num,
+                totale_acquisto: item.importo_previsto ? `€ ${parseFloat(item.importo_previsto).toFixed(2)}` : '',
+                tipo_intervento: item.tipo_intervento || 'CONSEGNA BASE',
+                assets: item.assets,
+                relazione: item.note_logistiche || '',
+                extraRows: item.extraRows,
+                extraTotal: item.extraTotal,
+                checklistStates: new Array(8).fill(false),
+                photos: normalizeReportPhotos({}),
+                status: 'assegnato',
+                imported_from_pdf: true
+            };
+
+            await window.FB.addDoc(window.FB.collection(window.FB.db, 'prereports'), prereportData);
+            if (docKey) existingDocNums.add(docKey);
+            createdCount++;
+        }
+
+        showToast(
+            `Importazione completata: ${createdCount} task creati da ${sourcePagesCount} fogli validi` +
+            (skippedCount > 0 ? ` (${skippedCount} già presenti saltati)` : '') + '.',
+            'success'
+        );
+        switchTab('assigned-tasks');
+    } catch (err) {
+        console.error('Errore importazione PDF:', err);
+        showToast('Errore durante la lettura del PDF: ' + err.message, 'error');
+    }
+}
+
+function groupPdfItemsIntoRows(items, yTolerance = 4.5) {
+    const sorted = [...items].sort((a, b) => {
+        if (Math.abs(a.yTop - b.yTop) <= yTolerance) return a.x - b.x;
+        return a.yTop - b.yTop;
+    });
+
+    const rows = [];
+    for (const item of sorted) {
+        let targetRow = rows.find(r => Math.abs(r.yTop - item.yTop) <= yTolerance);
+        if (!targetRow) {
+            targetRow = { yTop: item.yTop, items: [], text: '' };
+            rows.push(targetRow);
+        }
+        targetRow.items.push(item);
+    }
+
+    for (const r of rows) {
+        r.items.sort((a, b) => a.x - b.x);
+        r.text = r.items.map(i => i.str).join(' ').replace(/\s+/g, ' ').trim();
+    }
+
+    rows.sort((a, b) => a.yTop - b.yTop);
+    return rows;
+}
+
+function normalizeInterventionTitle(rawTipo) {
+    const up = (rawTipo || '').trim().toUpperCase();
+    if (up === 'CONSEGNA BASE') return 'Consegna Base';
+    if (!up) return 'Consegna Base';
+    return rawTipo.trim();
+}
+
+function extractAmountFromText(txt) {
+    if (!txt) return '';
+    const m1 = txt.match(/(?:PAGARE|EURO|€|â‚¬)\s*:?\s*(\d+(?:[.,]\d{1,2})?)/i);
+    if (m1) return m1[1].replace(',', '.');
+    const m2 = txt.match(/(\d+(?:[.,]\d{1,2})?)\s*(?:EURO|€|â‚¬)/i);
+    if (m2) return m2[1].replace(',', '.');
+    return '';
+}
+
+function parseWorkOrderFromSpatialRows(rows, pageNum) {
+    let partner = '';
+    let bollaNum = '';
+    let chiamataNum = '';
+    let dataBolla = '';
+    let operatore = '';
+
+    let clienteNome = '';
+    const addressLines = [];
+    const phones = [];
+    let docDate = '';
+    let docTime = '';
+    let tipoIntervento = 'CONSEGNA BASE';
+    let ubicazioneMerce = '';
+
+    const productRowBuckets = new Map();
+    const noteLines = [];
+    const extraAmounts = [];
+
+    for (const row of rows) {
+        const txt = row.text;
+        if (!txt) continue;
+
+        if (/Ubicazione\s*merci\s*:/i.test(txt)) {
+            ubicazioneMerce = txt.replace(/^.*?Ubicazione\s*merci\s*:\s*/i, '').trim();
+        }
+
+        if (row.yTop < 125) {
+            const dMatch = txt.match(/\b(\d{2}\/\d{2}\/\d{4})\b/);
+            if (dMatch && !dataBolla) dataBolla = dMatch[1];
+
+            for (const it of row.items) {
+                const s = it.str;
+                if (/^\d{2}\/\d{2}\/\d{4}$/.test(s)) {
+                    dataBolla = s;
+                } else if (/^\d{5,7}$/.test(s)) {
+                    if (it.x < 410 && !chiamataNum) {
+                        chiamataNum = s;
+                    } else if (!bollaNum) {
+                        bollaNum = s;
+                    }
+                } else if (/^[A-ZÀ-Ü]{3,}(?:\s+[A-ZÀ-Ü]{2,})*$/i.test(s) && !/^\d+$/.test(s)) {
+                    if (it.x > 460 && !partner) {
+                        partner = s;
+                    } else if (it.x >= 400 && it.x <= 460 && !operatore) {
+                        operatore = s;
+                    } else if (!partner && it.x > 250) {
+                        partner = s;
+                    }
+                }
+            }
+            continue;
+        }
+
+        const appMatch = txt.match(/(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}:\d{2}(?::\d{2})?)(?:\s+([A-ZÀ-Ü0-9_.-]+))?/i);
+        if (appMatch && row.yTop >= 150 && row.yTop <= 230) {
+            docDate = `${appMatch[3]}-${appMatch[2]}-${appMatch[1]}`;
+            docTime = appMatch[4];
+            if (appMatch[5] && !operatore) {
+                operatore = appMatch[5].toUpperCase();
+            }
+            continue;
+        }
+
+        if (/^(CONSEGNA\s+[A-Z0-9\s+]+|RITIRO\s+[A-Z0-9\s+]+|RENDI\s*&\s*PRENDI|INSTALLAZIONE\s+[A-Z0-9\s+]+)$/i.test(txt) && row.yTop < 240) {
+            tipoIntervento = normalizeInterventionTitle(txt);
+            continue;
+        }
+
+        if (row.yTop >= 125 && row.yTop < 175) {
+            const hasPhone = /\b0?3\d{7,10}\b/.test(txt) || /\b0\d{6,10}\b/.test(txt);
+            if (hasPhone) {
+                const foundPhones = txt.match(/\b0?\d{7,11}\b/g) || [];
+                foundPhones.forEach(p => {
+                    if (!phones.includes(p)) phones.push(p);
+                });
+            } else if (!clienteNome) {
+                clienteNome = txt.replace(/\s+\d{5,}$/, '').trim();
+            } else {
+                addressLines.push(txt);
+            }
+            continue;
+        }
+
+        const hasProductCode = /\d+\.\d+\s+.+?\s*-\s*\d+/.test(txt) || (row.yTop >= 225 && row.yTop <= 280 && row.items.some(i => i.x >= 300));
+        if (hasProductCode) {
+            const bucketKey = Math.round(row.yTop / 8);
+            if (!productRowBuckets.has(bucketKey)) productRowBuckets.set(bucketKey, []);
+            productRowBuckets.get(bucketKey).push(...row.items);
+            continue;
+        }
+
+        if (row.yTop >= 275) {
+            const amt = extractAmountFromText(txt);
+            if (amt) {
+                extraAmounts.push(parseFloat(amt));
+            } else if (/RITIRO\s+SALDO\s+PARTNER/i.test(txt)) {
+                const mSaldo = txt.match(/(\d+(?:[.,]\d{1,2})?)/);
+                if (mSaldo) extraAmounts.push(parseFloat(mSaldo[1].replace(',', '.')));
+            } else if (/^\d{1,4}(?:[.,]\d{1,2})?$/.test(txt) && row.yTop > 370) {
+                extraAmounts.push(parseFloat(txt.replace(',', '.')));
+            }
+
+            if (txt && !/^\d+$/.test(txt)) {
+                noteLines.push(txt);
+            }
+        }
+    }
+
+    if (!clienteNome && !bollaNum && !chiamataNum) {
+        return null;
+    }
+
+    const products = [];
+    const sortedBuckets = Array.from(productRowBuckets.entries()).sort((a, b) => a[0] - b[0]);
+    for (const [, rItems] of sortedBuckets) {
+        rItems.sort((a, b) => a.x - b.x);
+        const catCol = rItems.filter(i => i.x < 160).map(i => i.str).join(' ').trim();
+        const qtyCol = rItems.filter(i => i.x >= 160 && i.x < 205).map(i => i.str).join(' ').trim();
+        const brandCol = rItems.filter(i => i.x >= 310 && i.x < 430).map(i => i.str).join(' ').trim();
+        const modelCol = rItems.filter(i => i.x >= 430).map(i => i.str).join(' ').trim();
+
+        const catClean = catCol.replace(/^\d+\.\d+\s*/, '').replace(/\s*-\s*\d+.*$/, '').trim();
+        const qtaClean = qtyCol || '1';
+        const modelFull = [brandCol, modelCol].filter(Boolean).join(' ').trim();
+
+        if (catClean || modelFull) {
+            products.push({
+                comp: catClean || 'Prodotto',
+                modello: modelFull || '-',
+                qta: qtaClean,
+                ubicazione: ubicazioneMerce
+            });
+        }
+    }
+
+    const totalExtra = extraAmounts.reduce((sum, val) => sum + (Number.isFinite(val) ? val : 0), 0);
+    const noteBase = noteLines.join(' | ');
+    const extraNote = totalExtra > 0 ? `Pagamenti Extra: € ${totalExtra.toFixed(2)}` : '';
+    const noteLogistiche = [noteBase, extraNote].filter(Boolean).join(' | ');
+
+    const metaAdmin = [
+        partner ? `Partner: ${partner}` : '',
+        bollaNum ? `Bolla: ${bollaNum}` : '',
+        chiamataNum ? `Chiamata: ${chiamataNum}` : '',
+        dataBolla ? `Data bolla: ${dataBolla}` : '',
+        operatore ? `Operatore: ${operatore}` : '',
+        ubicazioneMerce ? `Ubicazione merce: ${ubicazioneMerce}` : ''
+    ].filter(Boolean).join(' | ');
+
+    return {
+        partner,
+        bolla_num: bollaNum,
+        chiamata_num: chiamataNum,
+        doc_num: chiamataNum || (bollaNum ? `Bolla ${bollaNum}` : `DOC-${pageNum}`),
+        data_bolla: dataBolla,
+        doc_date: docDate || new Date().toISOString().slice(0, 10),
+        doc_time: docTime || '09:00',
+        operatore,
+        cliente_nome: clienteNome || `Cliente Foglio ${pageNum}`,
+        cliente_indirizzo: addressLines.filter(Boolean).join(', '),
+        cliente_tel: phones.join(' / '),
+        tipo_intervento: tipoIntervento,
+        ubicazione_merce: ubicazioneMerce,
+        products,
+        note_logistiche: noteLogistiche,
+        note_operative_admin: metaAdmin,
+        importo_previsto: totalExtra > 0 ? totalExtra.toFixed(2) : ''
+    };
+}
 </script>
 </body>
 </html>
