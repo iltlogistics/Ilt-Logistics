@@ -305,20 +305,27 @@
 
         <!-- TAB: INCARICHI / PRE-REPORT -->
         <section id="tab-assigned-tasks" class="space-y-4 no-print">
-            <div class="bg-amber-500/10 border border-amber-500/20 p-4 rounded-2xl flex items-center gap-3">
-                <div class="p-3 bg-amber-500 text-white rounded-xl shadow-sm">
-                    <i class="fas fa-clipboard-list text-xl"></i>
+            <div class="bg-amber-500/10 border border-amber-500/20 p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <div class="p-3 bg-amber-500 text-white rounded-xl shadow-sm shrink-0">
+                        <i class="fas fa-clipboard-list text-xl"></i>
+                    </div>
+                    <div>
+                        <h3 id="tasks-banner-title" class="text-xs font-bold text-amber-900 uppercase tracking-wider">Gestione Pre-Report</h3>
+                        <p id="tasks-banner-desc" class="text-xs text-amber-800/80">Monitora, filtra e gestisci gli interventi assegnati sul campo in tempo reale.</p>
+                    </div>
                 </div>
-                <div>
-                    <h3 id="tasks-banner-title" class="text-xs font-bold text-amber-900 uppercase tracking-wider">Gestione Pre-Report</h3>
-                    <p id="tasks-banner-desc" class="text-xs text-amber-800/80">Monitora e gestisci gli interventi assegnati sul campo in tempo reale.</p>
+                <div id="tasks-status-summary" class="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+                    <span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900">Programmati: <strong id="sum-count-assegnato">0</strong></span>
+                    <span class="px-2.5 py-1 rounded-full bg-sky-100 text-sky-900">In Viaggio: <strong id="sum-count-viaggio">0</strong></span>
+                    <span class="px-2.5 py-1 rounded-full bg-purple-100 text-purple-900">Sul Posto: <strong id="sum-count-lavorazione">0</strong></span>
                 </div>
             </div>
 
             <!-- IMPORTA PDF FOGLI DI LAVORO -->
             <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
                 <div class="flex items-center gap-3">
-                    <div class="p-2.5 bg-indigo-50 text-indigo-600 rounded-xl text-xl flex items-center justify-center">
+                    <div class="p-2.5 bg-indigo-50 text-indigo-600 rounded-xl text-xl flex items-center justify-center shrink-0">
                         <i class="fas fa-file-import"></i>
                     </div>
                     <div>
@@ -328,42 +335,58 @@
                 </div>
                 <div class="flex items-center gap-2">
                     <input type="file" id="ilt-pdf-import-input" accept="application/pdf" class="hidden" onchange="handleWorkOrderPdfImport(event)">
-                    <button type="button" onclick="document.getElementById('ilt-pdf-import-input').click()" class="h-11 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow transition active:scale-95 flex items-center justify-center gap-2">
+                    <button type="button" onclick="document.getElementById('ilt-pdf-import-input').click()" class="h-11 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow transition active:scale-95 flex items-center justify-center gap-2 w-full sm:w-auto">
                         <i class="fas fa-file-pdf"></i> Carica PDF e Crea Incarichi
                     </button>
                 </div>
             </div>
 
-            <!-- ITINERARIO AI -->
-            <div class="bg-slate-900 p-4 rounded-2xl text-white shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border border-slate-800">
-                <div class="flex items-center gap-3">
-                    <div class="p-2.5 bg-slate-800 rounded-xl text-amber-400 text-xl flex items-center justify-center">
-                        <i class="fas fa-wand-magic-sparkles"></i>
-                    </div>
-                    <div>
-                        <h4 class="text-xs font-bold uppercase tracking-wider text-amber-400">Ottimizzazione Itinerario</h4>
-                        <p class="text-xs text-slate-300">Ordina automaticamente le tappe in base al traffico ed alla posizione.</p>
-                    </div>
-                </div>
-                <button type="button" onclick="optimizeItineraryWithAI()" class="h-11 px-4 bg-amber-400 hover:bg-amber-300 text-slate-900 font-extrabold text-xs rounded-xl shadow transition active:scale-95 flex items-center justify-center gap-2">
-                    <i class="fas fa-route"></i> Ottimizza Percorso
-                </button>
-            </div>
-
             <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
-                <div class="p-4 border-b border-slate-100 flex flex-wrap justify-between items-center gap-2 bg-slate-50/50">
-                    <div>
-                        <h2 id="tasks-table-title" class="text-xs font-bold uppercase tracking-wider text-slate-600">Elenco Incarichi</h2>
-                        <p class="text-[11px] text-slate-400">Usa le frecce ↑ / ↓ per scegliere da quale intervento partire e l’ordine successivo.</p>
+                <div class="p-4 border-b border-slate-100 space-y-3 bg-slate-50/50">
+                    <div class="flex flex-wrap justify-between items-center gap-2">
+                        <div>
+                            <h2 id="tasks-table-title" class="text-xs font-bold uppercase tracking-wider text-slate-600">Elenco Incarichi</h2>
+                            <p class="text-[11px] text-slate-400">Usa <span class="font-bold text-slate-600">Inizia #1</span> o le frecce <span class="font-bold text-slate-600">↑ / ↓</span> per gestire la sequenza delle tappe.</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <button type="button" id="btn-optimize-route" onclick="openRouteStartModal()" class="h-8 px-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] rounded-xl shadow-sm transition flex items-center gap-1.5">
+                                <i class="fas fa-route"></i> Giro Perfetto
+                            </button>
+                            <button type="button" id="btn-open-full-maps" onclick="openOptimizedRouteOnMaps()" class="hidden h-8 px-2.5 bg-sky-600 hover:bg-sky-700 text-white font-bold text-[11px] rounded-xl transition flex items-center gap-1">
+                                <i class="fas fa-map-marked-alt"></i> Apri su Maps
+                            </button>
+                            <button type="button" onclick="sortTasksByScheduledTime()" class="h-8 px-2.5 bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 font-bold text-[11px] rounded-xl transition flex items-center gap-1">
+                                <i class="fas fa-clock text-amber-600"></i> Ordina per Ora
+                            </button>
+                            <button type="button" onclick="resetManualTaskOrder()" class="h-8 px-2.5 bg-white hover:bg-slate-100 border border-slate-200 text-slate-600 font-semibold text-[11px] rounded-xl transition">
+                                Reset Ordine
+                            </button>
+                            <span id="tasks-count-tag" class="text-xs font-bold bg-amber-100 text-amber-800 px-3 py-1 rounded-full">0 Incarichi</span>
+                        </div>
                     </div>
-                    <div class="flex items-center gap-2">
-                        <button type="button" onclick="sortTasksByScheduledTime()" class="h-8 px-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] rounded-xl transition flex items-center gap-1">
-                            <i class="fas fa-clock text-amber-600"></i> Ordina per Ora
-                        </button>
-                        <button type="button" onclick="resetManualTaskOrder()" class="h-8 px-2.5 bg-slate-100 hover:bg-slate-200 text-slate-600 font-semibold text-[11px] rounded-xl transition">
-                            Reset Ordine
-                        </button>
-                        <span id="tasks-count-tag" class="text-xs font-bold bg-amber-100 text-amber-800 px-3 py-1 rounded-full">0 Incarichi</span>
+
+                    <!-- RICERCA E FILTRI RAPIDI INCARICHI -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 pt-1">
+                        <div class="sm:col-span-2 relative">
+                            <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400 pointer-events-none">
+                                <i class="fas fa-magnifying-glass text-xs"></i>
+                            </span>
+                            <input type="text" id="tasks_search_input" oninput="applyTaskFiltersAndRender()" placeholder="Cerca cliente, indirizzo, N° doc, rivenditore..." class="w-full h-9 text-xs bg-white border border-slate-200 rounded-xl pl-8 pr-7 outline-none focus:ring-2 focus:ring-amber-400">
+                            <button type="button" id="tasks_search_clear" onclick="clearTaskFilters()" title="Pulisci filtri" class="hidden absolute inset-y-0 right-0 pr-2.5 flex items-center text-slate-400 hover:text-slate-700">
+                                <i class="fas fa-times-circle text-xs"></i>
+                            </button>
+                        </div>
+
+                        <select id="tasks_status_filter" onchange="applyTaskFiltersAndRender()" class="h-9 text-xs font-bold bg-white border border-slate-200 rounded-xl px-2.5 text-slate-700 outline-none focus:ring-2 focus:ring-amber-400">
+                            <option value="all">Tutti gli stati</option>
+                            <option value="assegnato">Solo Programmati</option>
+                            <option value="in_viaggio">Solo In Viaggio</option>
+                            <option value="in_lavorazione">Solo Sul Posto</option>
+                        </select>
+
+                        <select id="tasks_tech_filter" onchange="applyTaskFiltersAndRender()" class="h-9 text-xs font-bold bg-white border border-slate-200 rounded-xl px-2.5 text-slate-700 outline-none focus:ring-2 focus:ring-amber-400">
+                            <option value="all">Tutti gli incaricati</option>
+                        </select>
                     </div>
                 </div>
 
@@ -1893,8 +1916,14 @@
             const navContainer = document.getElementById('appHeaderLogoContainer');
             const prtContainer = document.getElementById('prt_logo_container');
             const setContainer = document.getElementById('settingsLogoContainer');
+            const trkClientContainer = document.getElementById('client-trk-logo');
             const html = customLogo ? `<img src="${customLogo}" class="h-7 w-auto object-contain">` : RAW_SVG_LOGO;
             [navContainer, prtContainer, setContainer].forEach(c => { if (c) c.innerHTML = html; });
+            if (trkClientContainer) {
+                trkClientContainer.innerHTML = customLogo
+                    ? `<img src="${customLogo}" alt="Logo Aziendale" class="max-h-full w-auto object-contain">`
+                    : RAW_SVG_LOGO;
+            }
         }
 
         function handleLogoUpload(e) {
@@ -2355,23 +2384,453 @@
             } catch (_) {}
         }
 
+        // ============================================================
+        // ALGORITMO "GIRO PERFETTO" (STILE AMAZON FLEX)
+        // ============================================================
+        const GEO_CACHE_KEY = 'ilt_geocode_cache_v1';
+        const LAST_START_ADDR_KEY = 'ilt_last_route_start_address_v1';
+
+        function getGeoCache() {
+            try {
+                return JSON.parse(localStorage.getItem(GEO_CACHE_KEY) || '{}');
+            } catch (_) {
+                return {};
+            }
+        }
+
+        function saveGeoCache(cache) {
+            try {
+                localStorage.setItem(GEO_CACHE_KEY, JSON.stringify(cache));
+            } catch (_) {}
+        }
+
+        function haversineKm(lat1, lon1, lat2, lon2) {
+            const R = 6371;
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLon = (lon2 - lon1) * Math.PI / 180;
+            const a =
+                Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLon / 2) * Math.sin(dLon / 2);
+            return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+        }
+
+        async function geocodeAddress(rawAddress) {
+            const clean = (rawAddress || '').trim();
+            if (!clean) return null;
+
+            const cache = getGeoCache();
+            const key = clean.toLowerCase();
+            if (cache[key]) return cache[key];
+
+            const query = /italia|italy/i.test(clean) ? clean : `${clean}, Italia`;
+            const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query)}`;
+
+            try {
+                const res = await fetch(url, {
+                    headers: { 'Accept-Language': 'it' }
+                });
+                const data = await res.json();
+                if (Array.isArray(data) && data.length > 0) {
+                    const coords = {
+                        lat: parseFloat(data[0].lat),
+                        lng: parseFloat(data[0].lon)
+                    };
+                    cache[key] = coords;
+                    saveGeoCache(cache);
+                    return coords;
+                }
+            } catch (_) {}
+            return null;
+        }
+
+        function getCurrentPositionAsync() {
+            return new Promise((resolve) => {
+                if (!navigator.geolocation) return resolve(null);
+                navigator.geolocation.getCurrentPosition(
+                    (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+                    () => resolve(null),
+                    { enableHighAccuracy: true, timeout: 6000, maximumAge: 60000 }
+                );
+            });
+        }
+
+        function parseTimeMinutes(timeStr) {
+            if (!timeStr || !/^\d{1,2}:\d{2}$/.test(timeStr.trim())) return null;
+            const [h, m] = timeStr.trim().split(':').map(Number);
+            return h * 60 + m;
+        }
+
+        function openRouteStartModal() {
+            const allTasks = getOrderedActiveTasks();
+            const techFilter = document.getElementById('tasks_tech_filter')?.value || 'all';
+            const targetTasks = techFilter !== 'all'
+                ? allTasks.filter(t => (t.assigned_name || '').trim() === techFilter)
+                : allTasks;
+
+            if (targetTasks.length < 2) {
+                showToast('Servono almeno 2 incarichi per calcolare il giro.', 'info');
+                return;
+            }
+
+            const input = document.getElementById('route-custom-start-input');
+            if (input) {
+                try {
+                    input.value = localStorage.getItem(LAST_START_ADDR_KEY) || '';
+                } catch (_) {}
+            }
+
+            const modal = document.getElementById('route-start-modal');
+            if (modal) {
+                modal.classList.remove('hidden');
+                setTimeout(() => input?.focus(), 60);
+            }
+        }
+
+        function closeRouteStartModal() {
+            const modal = document.getElementById('route-start-modal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        async function confirmRouteStart(mode) {
+            let customAddress = '';
+            if (mode === 'custom') {
+                const input = document.getElementById('route-custom-start-input');
+                customAddress = (input?.value || '').trim();
+                if (!customAddress) {
+                    showToast('Inserisci una via o un indirizzo di partenza.', 'warning');
+                    input?.focus();
+                    return;
+                }
+                const saveChk = document.getElementById('route-save-start-checkbox');
+                if (saveChk?.checked) {
+                    try { localStorage.setItem(LAST_START_ADDR_KEY, customAddress); } catch (_) {}
+                }
+            }
+
+            closeRouteStartModal();
+            await optimizePerfectDeliveryRoute({ mode, customAddress });
+        }
+
+        async function optimizePerfectDeliveryRoute(startConfig = { mode: 'gps', customAddress: '' }) {
+            const btn = document.getElementById('btn-optimize-route');
+            const allTasks = getOrderedActiveTasks();
+
+            const techFilter = document.getElementById('tasks_tech_filter')?.value || 'all';
+            const targetTasks = techFilter !== 'all'
+                ? allTasks.filter(t => (t.assigned_name || '').trim() === techFilter)
+                : [...allTasks];
+
+            if (targetTasks.length < 2) {
+                showToast('Servono almeno 2 incarichi per calcolare il giro.', 'info');
+                return;
+            }
+
+            const origHtml = btn ? btn.innerHTML : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Calcolo giro...`;
+            }
+
+            try {
+                let currentPoint = null;
+                let startLabel = 'Prima tappa disponibile';
+
+                if (startConfig.mode === 'gps') {
+                    currentPoint = await getCurrentPositionAsync();
+                    if (currentPoint) {
+                        startLabel = 'Posizione GPS attuale';
+                    } else {
+                        showToast('GPS non disponibile: uso la prima tappa come partenza.', 'info');
+                    }
+                } else if (startConfig.mode === 'custom' && startConfig.customAddress) {
+                    const geocodedStart = await geocodeAddress(startConfig.customAddress);
+                    if (geocodedStart) {
+                        currentPoint = geocodedStart;
+                        startLabel = startConfig.customAddress;
+                    } else {
+                        showToast('Indirizzo di partenza non trovato: uso la prima tappa.', 'warning');
+                    }
+                }
+
+                const cache = getGeoCache();
+                const enriched = [];
+                for (const task of targetTasks) {
+                    const addr = (task.cliente_indirizzo || '').trim();
+                    const wasCached = addr && cache[addr.toLowerCase()];
+                    const coords = await geocodeAddress(addr);
+                    if (!wasCached && addr) {
+                        await new Promise(r => setTimeout(r, 350));
+                    }
+                    enriched.push({
+                        task,
+                        coords,
+                        timeMins: parseTimeMinutes(task.doc_time),
+                        dateKey: task.doc_date || '9999-99-99'
+                    });
+                }
+
+                if (!currentPoint) {
+                    const firstValid = enriched.find(e => e.coords);
+                    if (firstValid) currentPoint = firstValid.coords;
+                }
+
+                const timed = enriched
+                    .filter(e => e.timeMins !== null)
+                    .sort((a, b) => a.dateKey.localeCompare(b.dateKey) || a.timeMins - b.timeMins);
+
+                const flexible = enriched.filter(e => e.timeMins === null);
+                const unlocated = [];
+                const flexWithCoords = [];
+
+                flexible.forEach(item => {
+                    if (item.coords) flexWithCoords.push(item);
+                    else unlocated.push(item);
+                });
+
+                const finalSequence = [];
+                let totalKm = 0;
+
+                const pickNearestFlexible = (fromPt, maxCount = Infinity) => {
+                    let picked = 0;
+                    while (flexWithCoords.length > 0 && picked < maxCount) {
+                        if (!fromPt) {
+                            const next = flexWithCoords.shift();
+                            finalSequence.push(next.task);
+                            fromPt = next.coords;
+                            picked++;
+                            continue;
+                        }
+                        let bestIdx = 0;
+                        let bestDist = Infinity;
+                        flexWithCoords.forEach((cand, idx) => {
+                            const d = haversineKm(fromPt.lat, fromPt.lng, cand.coords.lat, cand.coords.lng);
+                            if (d < bestDist) {
+                                bestDist = d;
+                                bestIdx = idx;
+                            }
+                        });
+                        const [chosen] = flexWithCoords.splice(bestIdx, 1);
+                        totalKm += bestDist;
+                        finalSequence.push(chosen.task);
+                        fromPt = chosen.coords;
+                        picked++;
+                    }
+                    return fromPt;
+                };
+
+                if (timed.length === 0) {
+                    currentPoint = pickNearestFlexible(currentPoint);
+                } else {
+                    const firstTimed = timed[0];
+                    if (firstTimed.timeMins >= 11 * 60 && flexWithCoords.length > 0) {
+                        currentPoint = pickNearestFlexible(currentPoint, Math.ceil(flexWithCoords.length / 2));
+                    }
+
+                    for (let i = 0; i < timed.length; i++) {
+                        const anchor = timed[i];
+                        if (currentPoint && anchor.coords) {
+                            totalKm += haversineKm(currentPoint.lat, currentPoint.lng, anchor.coords.lat, anchor.coords.lng);
+                        }
+                        finalSequence.push(anchor.task);
+                        if (anchor.coords) currentPoint = anchor.coords;
+
+                        const nextAnchor = timed[i + 1];
+                        if (nextAnchor && (nextAnchor.timeMins - anchor.timeMins) >= 90 && flexWithCoords.length > 0) {
+                            const maxFit = Math.floor((nextAnchor.timeMins - anchor.timeMins - 45) / 30);
+                            if (maxFit > 0) {
+                                currentPoint = pickNearestFlexible(currentPoint, maxFit);
+                            }
+                        }
+                    }
+
+                    currentPoint = pickNearestFlexible(currentPoint);
+                }
+
+                unlocated.forEach(u => finalSequence.push(u.task));
+
+                const optimizedIds = new Set(finalSequence.map(t => t.id));
+                const untouched = allTasks.filter(t => !optimizedIds.has(t.id));
+                const fullUpdated = [...finalSequence, ...untouched];
+
+                fullUpdated.forEach((t, idx) => {
+                    t.priority_order = idx + 1;
+                });
+
+                const kmLabel = totalKm > 0 ? ` • Stima ~${totalKm.toFixed(1)} km` : '';
+                const note = `Giro ottimizzato da: ${startLabel} (${finalSequence.length} tappe${kmLabel})`;
+
+                renderOptimizedTasksOrder(fullUpdated, note);
+
+                const mapsBtn = document.getElementById('btn-open-full-maps');
+                if (mapsBtn) mapsBtn.classList.remove('hidden');
+
+                showToast(`Giro perfetto calcolato! (${finalSequence.length} tappe${kmLabel})`, 'success');
+
+                await Promise.all(fullUpdated.map((t, i) =>
+                    window.FB.updateDoc(window.FB.doc(window.FB.db, "prereports", t.id), { priority_order: i + 1 })
+                ));
+            } catch (err) {
+                showToast('Errore durante il calcolo del giro: ' + err.message, 'error');
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = origHtml;
+                }
+            }
+        }
+
+        function openOptimizedRouteOnMaps() {
+            const ordered = (activeTaskOrderOverride || getOrderedActiveTasks())
+                .filter(t => (t.cliente_indirizzo || '').trim().length > 3)
+                .slice(0, 10);
+
+            if (ordered.length === 0) {
+                showToast('Nessun indirizzo valido trovato negli incarichi.', 'warning');
+                return;
+            }
+
+            const destination = encodeURIComponent(ordered[ordered.length - 1].cliente_indirizzo.trim());
+            const waypoints = ordered
+                .slice(0, -1)
+                .map(t => encodeURIComponent(t.cliente_indirizzo.trim()))
+                .join('|');
+
+            let mapsUrl = `https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${destination}`;
+            if (waypoints) mapsUrl += `&waypoints=${waypoints}`;
+
+            window.open(mapsUrl, '_blank', 'noopener');
+        }
+
+        let activeTaskOrderOverride = null;
+        let activeTaskOrderNote = '';
+
+        function updateTaskSummaryCounters(allActiveTasks) {
+            const assignedCount = allActiveTasks.filter(t => (t.status || 'assegnato') === 'assegnato').length;
+            const travelCount = allActiveTasks.filter(t => t.status === 'in_viaggio').length;
+            const workCount = allActiveTasks.filter(t => t.status === 'in_lavorazione').length;
+
+            const badge = document.getElementById('pending-tasks-badge');
+            if (badge) badge.innerText = allActiveTasks.length;
+
+            const cAss = document.getElementById('sum-count-assegnato');
+            const cVia = document.getElementById('sum-count-viaggio');
+            const cLav = document.getElementById('sum-count-lavorazione');
+            if (cAss) cAss.innerText = assignedCount;
+            if (cVia) cVia.innerText = travelCount;
+            if (cLav) cLav.innerText = workCount;
+        }
+
+        function syncTaskTechFilterOptions(allActiveTasks) {
+            const sel = document.getElementById('tasks_tech_filter');
+            if (!sel) return;
+            const prevVal = sel.value || 'all';
+            const names = Array.from(new Set(
+                allActiveTasks.map(t => (t.assigned_name || '').trim()).filter(Boolean)
+            )).sort((a, b) => a.localeCompare(b, 'it'));
+
+            sel.innerHTML = `<option value="all">Tutti gli incaricati</option>`;
+            names.forEach(name => {
+                const opt = document.createElement('option');
+                opt.value = name;
+                opt.textContent = name;
+                sel.appendChild(opt);
+            });
+            if (Array.from(sel.options).some(o => o.value === prevVal)) {
+                sel.value = prevVal;
+            } else {
+                sel.value = 'all';
+            }
+        }
+
+        function clearTaskFilters() {
+            const searchEl = document.getElementById('tasks_search_input');
+            const statusEl = document.getElementById('tasks_status_filter');
+            const techEl = document.getElementById('tasks_tech_filter');
+            if (searchEl) searchEl.value = '';
+            if (statusEl) statusEl.value = 'all';
+            if (techEl) techEl.value = 'all';
+            applyTaskFiltersAndRender();
+        }
+
+        function applyTaskFiltersAndRender() {
+            const baseTasks = Array.isArray(activeTaskOrderOverride) && activeTaskOrderOverride.length > 0
+                ? activeTaskOrderOverride
+                : getOrderedActiveTasks();
+
+            const searchVal = (document.getElementById('tasks_search_input')?.value || '').trim().toLowerCase();
+            const statusVal = document.getElementById('tasks_status_filter')?.value || 'all';
+            const techVal = document.getElementById('tasks_tech_filter')?.value || 'all';
+
+            const clearBtn = document.getElementById('tasks_search_clear');
+            const hasActiveFilter = Boolean(searchVal || statusVal !== 'all' || techVal !== 'all');
+            if (clearBtn) clearBtn.classList.toggle('hidden', !hasActiveFilter);
+
+            const filtered = baseTasks.filter(t => {
+                if (statusVal !== 'all' && (t.status || 'assegnato') !== statusVal) return false;
+                if (techVal !== 'all' && (t.assigned_name || '').trim() !== techVal) return false;
+                if (!searchVal) return true;
+                const hay = [
+                    t.doc_num,
+                    t.cliente_nome,
+                    t.cliente_indirizzo,
+                    t.tipo_intervento,
+                    t.rivenditore,
+                    t.assigned_name,
+                    t.note_logistiche
+                ].filter(Boolean).join(' ').toLowerCase();
+                return hay.includes(searchVal);
+            });
+
+            const countTag = document.getElementById('tasks-count-tag');
+            if (countTag) {
+                countTag.innerText = hasActiveFilter
+                    ? `${filtered.length} / ${baseTasks.length} Incarichi`
+                    : `${baseTasks.length} Incarichi`;
+            }
+
+            renderTasksListCards(filtered, activeTaskOrderNote, hasActiveFilter);
+        }
+
+        async function promoteTaskToFirst(taskId) {
+            const ordered = getOrderedActiveTasks();
+            const idx = ordered.findIndex(t => t.id === taskId);
+            if (idx <= 0) return;
+
+            const updated = [...ordered];
+            const [moved] = updated.splice(idx, 1);
+            updated.unshift(moved);
+            updated.forEach((t, i) => { t.priority_order = i + 1; });
+
+            activeTaskOrderOverride = updated;
+            activeTaskOrderNote = `"${moved.cliente_nome || moved.doc_num}" impostato come 1° intervento in partenza`;
+            applyTaskFiltersAndRender();
+            showToast(`"${moved.cliente_nome || moved.doc_num}" portato in cima come 1° intervento!`, 'success');
+
+            try {
+                await Promise.all(updated.map((t, i) =>
+                    window.FB.updateDoc(window.FB.doc(window.FB.db, "prereports", t.id), { priority_order: i + 1 })
+                ));
+            } catch (_) {}
+        }
+
         function loadAssignedTasks() {
             const tasks = getOrderedActiveTasks();
-            const badge = document.getElementById('pending-tasks-badge');
-            const countTag = document.getElementById('tasks-count-tag');
-            if (badge) badge.innerText = tasks.length;
-            if (countTag) countTag.innerText = `${tasks.length} Incarichi`;
+            activeTaskOrderOverride = null;
+            updateTaskSummaryCounters(tasks);
+            syncTaskTechFilterOptions(tasks);
 
             const mobileList = document.getElementById('tasks-mobile-list');
             if (!mobileList) return;
-            mobileList.innerHTML = '';
 
             if (tasks.length === 0) {
+                const countTag = document.getElementById('tasks-count-tag');
+                if (countTag) countTag.innerText = '0 Incarichi';
                 mobileList.innerHTML = `<div class="p-6 text-center text-slate-400 text-xs">Nessun incarico presente nel Cloud.</div>`;
                 return;
             }
 
-            renderOptimizedTasksOrder(tasks, '');
+            applyTaskFiltersAndRender();
         }
 
         function openTrackingModal(id) {
@@ -3466,6 +3925,12 @@ Dati intervento:
         }
 
         function renderOptimizedTasksOrder(orderedTasks, subtitleNote = '') {
+            activeTaskOrderOverride = orderedTasks;
+            activeTaskOrderNote = subtitleNote || '';
+            applyTaskFiltersAndRender();
+        }
+
+        function renderTasksListCards(tasksToRender, subtitleNote = '', isFiltered = false) {
             const mobileList = document.getElementById('tasks-mobile-list');
             if (!mobileList) return;
             mobileList.innerHTML = '';
@@ -3477,10 +3942,24 @@ Dati intervento:
                 mobileList.appendChild(banner);
             }
 
-            orderedTasks.forEach((t, index) => {
+            if (!tasksToRender || tasksToRender.length === 0) {
+                mobileList.innerHTML = `
+                    <div class="p-6 text-center text-slate-400 text-xs space-y-2">
+                        <p>${isFiltered ? 'Nessun incarico corrisponde ai filtri selezionati.' : 'Nessun incarico presente nel Cloud.'}</p>
+                        ${isFiltered ? `<button type="button" onclick="clearTaskFilters()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px]">Azzera filtri</button>` : ''}
+                    </div>
+                `;
+                return;
+            }
+
+            const fullList = activeTaskOrderOverride || getOrderedActiveTasks();
+
+            tasksToRender.forEach((t) => {
+                const realIdx = fullList.findIndex(item => item.id === t.id);
+                const index = realIdx >= 0 ? realIdx : 0;
                 const currentStatus = t.status || 'assegnato';
                 const card = document.createElement('div');
-                card.className = "p-4 space-y-3 hover:bg-slate-50/60 transition";
+                card.className = `p-4 space-y-3 hover:bg-slate-50/60 transition ${index === 0 && !isFiltered ? 'bg-amber-50/25 border-l-4 border-l-amber-500' : ''}`;
 
                 let statusBadge = '<span class="bg-amber-100 text-amber-800 text-[10px] font-bold px-2 py-0.5 rounded-md uppercase">Programmato</span>';
                 if (currentStatus === 'in_viaggio') statusBadge = '<span class="bg-sky-100 text-sky-800 text-[10px] font-bold px-2 py-0.5 rounded-md uppercase">In Viaggio</span>';
@@ -3494,115 +3973,63 @@ Dati intervento:
                     t.doc_time ? `alle ${t.doc_time}` : ''
                 ].filter(Boolean).join(' ');
 
+                const extraAmountNum = parseFloat(t.importo_previsto || '0') ||
+                    (Array.isArray(t.extraRows) ? t.extraRows.reduce((s, r) => s + (parseFloat(r.price || 0) || 0), 0) : 0);
+
+                const infoChips = [];
+                if (t.rivenditore) {
+                    infoChips.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[10px] font-bold"><i class="fas fa-store text-slate-400"></i>${t.rivenditore}</span>`);
+                }
+                if (t.raee_enabled || t.raee_number) {
+                    infoChips.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 text-[10px] font-extrabold"><i class="fas fa-recycle"></i>RAEE${t.raee_number ? ' #' + t.raee_number : ''}</span>`);
+                }
+                if (extraAmountNum > 0) {
+                    infoChips.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-900 text-[10px] font-extrabold"><i class="fas fa-coins"></i>Incasso € ${extraAmountNum.toFixed(2)}</span>`);
+                }
+
+                const noteLine = (t.note_logistiche || '').trim()
+                    ? `<p class="text-[11px] text-amber-900/80 bg-amber-50/80 border border-amber-200/60 rounded-lg px-2.5 py-1.5 line-clamp-2"><i class="fas fa-circle-info text-amber-600 mr-1"></i>${t.note_logistiche}</p>`
+                    : '';
+
                 card.innerHTML = `
                     <div class="flex items-center justify-between gap-2">
-                        <div class="flex items-center gap-2">
-                            <span class="px-2 h-6 rounded-full bg-slate-900 text-white text-[10px] font-black flex items-center justify-center shrink-0">${index === 0 ? '1° INIZIO' : '#' + (index + 1)}</span>
-                            <span class="font-mono font-bold text-iltRed text-xs">${t.doc_num}</span>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="px-2 h-6 rounded-full ${index === 0 ? 'bg-amber-500 text-slate-950' : 'bg-slate-900 text-white'} text-[10px] font-black flex items-center justify-center shrink-0">${index === 0 ? '1° INIZIO' : '#' + (index + 1)}</span>
+                            <span class="font-mono font-bold text-iltRed text-xs">${t.doc_num || '-'}</span>
+                            ${infoChips.join('')}
                         </div>
-                        <div class="flex items-center gap-1.5">
+                        <div class="flex items-center gap-1 shrink-0">
+                            ${index > 0 ? `<button type="button" onclick="promoteTaskToFirst('${t.id}')" title="Porta subito come 1° intervento" class="h-7 px-2 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold text-[10px] flex items-center gap-1 transition"><i class="fas fa-angles-up"></i><span class="hidden sm:inline">Inizia #1</span></button>` : ''}
                             <button type="button" onclick="moveTaskPriority('${t.id}', 'up')" ${index === 0 ? 'disabled' : ''} title="Sposta su (anticipa intervento)" class="h-7 w-7 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-35 text-slate-700 flex items-center justify-center text-xs"><i class="fas fa-chevron-up"></i></button>
-                            <button type="button" onclick="moveTaskPriority('${t.id}', 'down')" ${index === orderedTasks.length - 1 ? 'disabled' : ''} title="Sposta giù (posticipa intervento)" class="h-7 w-7 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-35 text-slate-700 flex items-center justify-center text-xs"><i class="fas fa-chevron-down"></i></button>
+                            <button type="button" onclick="moveTaskPriority('${t.id}', 'down')" ${index === fullList.length - 1 ? 'disabled' : ''} title="Sposta giù (posticipa intervento)" class="h-7 w-7 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-35 text-slate-700 flex items-center justify-center text-xs"><i class="fas fa-chevron-down"></i></button>
                             ${statusBadge}
                         </div>
                     </div>
                     <div class="space-y-1">
-                        <h4 class="font-extrabold text-slate-800 text-xs">${t.cliente_nome}</h4>
+                        <h4 class="font-extrabold text-slate-800 text-xs">${t.cliente_nome || 'Cliente'}</h4>
                         <p class="text-[11px] text-slate-500 flex items-center gap-1"><i class="fas fa-location-dot text-rose-500"></i> ${t.cliente_indirizzo || 'N/D'}</p>
-                        <p class="text-[11px] text-slate-400"><i class="fas fa-tools text-slate-400 mr-1"></i> ${t.tipo_intervento}${slotLabel ? ` • <strong class="text-slate-700"><i class="far fa-clock text-amber-600 mr-0.5"></i>${slotLabel}</strong>` : ''}</p>
+                        <p class="text-[11px] text-slate-400"><i class="fas fa-tools text-slate-400 mr-1"></i> ${t.tipo_intervento || '-'}${slotLabel ? ` • <strong class="text-slate-700"><i class="far fa-clock text-amber-600 mr-0.5"></i>${slotLabel}</strong>` : ''}</p>
+                        ${noteLine}
                         <div class="flex flex-wrap gap-2 pt-1">
-                            ${mapHref ? `<a href="${mapHref}" target="_blank" rel="noopener" class="text-[11px] font-bold text-sky-600 bg-sky-50 px-2.5 py-1 rounded-lg"><i class="fas fa-map"></i> Mappa</a>` : ''}
-                            ${telHref ? `<a href="${telHref}" class="text-[11px] font-bold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-lg"><i class="fas fa-phone"></i> Chiama</a>` : ''}
+                            ${mapHref ? `<a href="${mapHref}" target="_blank" rel="noopener" class="text-[11px] font-bold text-sky-600 bg-sky-50 hover:bg-sky-100 px-2.5 py-1 rounded-lg transition"><i class="fas fa-map"></i> Mappa</a>` : ''}
+                            ${telHref ? `<a href="${telHref}" class="text-[11px] font-bold text-emerald-600 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1 rounded-lg transition"><i class="fas fa-phone"></i> Chiama</a>` : ''}
                         </div>
                     </div>
-                    <div class="flex items-center justify-between pt-2 border-t border-slate-100 gap-2">
+                    <div class="flex flex-wrap items-center justify-between pt-2 border-t border-slate-100 gap-2">
                         <span class="text-[11px] text-slate-400 font-medium truncate"><i class="fas fa-user-circle mr-1"></i> ${t.assigned_name || '-'}</span>
                         <div class="flex items-center gap-1.5 shrink-0">
-                            <button onclick="openTrackingModal('${t.id}')" title="Stato avanzamento" class="h-9 w-9 bg-slate-100 text-slate-600 rounded-xl flex items-center justify-center"><i class="fas fa-route text-xs"></i></button>
+                            <button onclick="openTrackingModal('${t.id}')" title="Stato avanzamento" class="h-9 w-9 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl flex items-center justify-center transition"><i class="fas fa-route text-xs"></i></button>
                             <button type="button" onclick="copyCustomerTrackingLink('${t.id}')" title="Copia link tracciabilità cliente" class="h-9 w-9 bg-sky-50 hover:bg-sky-100 text-sky-700 rounded-xl flex items-center justify-center transition"><i class="fas fa-link text-xs"></i></button>
                             <button type="button" onclick="shareCustomerTrackingWhatsApp('${t.id}')" title="Invia link tracciabilità su WhatsApp" class="h-9 w-9 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-xl flex items-center justify-center transition"><i class="fab fa-whatsapp text-sm"></i></button>
-                            ${currentStatus === 'assegnato' && window.activeUser.role !== 'admin' ? `<button onclick="updateTaskStatus('${t.id}', 'in_viaggio')" class="h-9 px-3 bg-sky-600 text-white font-bold rounded-xl text-xs">Parti</button>` : ''}
-                            ${currentStatus === 'in_viaggio' && window.activeUser.role !== 'admin' ? `<button onclick="updateTaskStatus('${t.id}', 'in_lavorazione')" class="h-9 px-3 bg-amber-500 text-slate-900 font-bold rounded-xl text-xs">Sul Posto</button>` : ''}
-                            <button onclick="openPreReportForCompletion('${t.id}')" class="h-9 px-3 bg-emerald-600 text-white font-bold rounded-xl text-xs flex items-center gap-1"><i class="fas fa-edit"></i> Compila</button>
-                            ${window.activeUser.role === 'admin' ? `<button onclick="deletePreReportCloud('${t.id}')" class="h-9 w-9 bg-rose-50 text-rose-600 rounded-xl flex items-center justify-center"><i class="fas fa-trash text-xs"></i></button>` : ''}
+                            ${currentStatus === 'assegnato' ? `<button onclick="updateTaskStatus('${t.id}', 'in_viaggio')" class="h-9 px-3 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-xl text-xs transition">Parti</button>` : ''}
+                            ${currentStatus === 'in_viaggio' ? `<button onclick="updateTaskStatus('${t.id}', 'in_lavorazione')" class="h-9 px-3 bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold rounded-xl text-xs transition">Sul Posto</button>` : ''}
+                            <button onclick="openPreReportForCompletion('${t.id}')" class="h-9 px-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs flex items-center gap-1 transition"><i class="fas fa-edit"></i> Compila</button>
+                            ${window.activeUser && window.activeUser.role === 'admin' ? `<button onclick="deletePreReportCloud('${t.id}')" title="Elimina incarico" class="h-9 w-9 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-xl flex items-center justify-center transition"><i class="fas fa-trash text-xs"></i></button>` : ''}
                         </div>
                     </div>
                 `;
                 mobileList.appendChild(card);
             });
-        }
-
-        async function optimizeItineraryWithAI() {
-            let tasks = globalPreReports.filter(p => (p.status || 'assegnato') !== 'completato');
-            if (window.activeUser && window.activeUser.role === 'tecnico') {
-                tasks = tasks.filter(p => p.assigned_uid === window.activeUser.uid);
-            }
-            if (tasks.length <= 1) {
-                showToast("Servono almeno 2 incarichi attivi per ottimizzare il percorso.", "info");
-                return;
-            }
-
-            const statusPriority = { 'in_lavorazione': 0, 'in_viaggio': 1, 'assegnato': 2 };
-            const apiKey = getGeminiApiKey();
-
-            if (apiKey) {
-                showToast("Ottimizzazione percorso in corso con AI...", "info");
-                try {
-                    const payloadList = tasks.map(t => ({
-                        id: t.id,
-                        cliente: t.cliente_nome || '',
-                        indirizzo: t.cliente_indirizzo || '',
-                        stato: t.status || 'assegnato',
-                        tipo: t.tipo_intervento || ''
-                    }));
-                    const prompt = `Sei un dispatcher logistico a Palermo e provincia (sede: Viale della Regione Siciliana Sud Est 5161, Palermo). Ordina la seguente lista di incarichi tecnici per minimizzare i tempi di spostamento e il traffico, mantenendo prioritari gli interventi già 'in_lavorazione' o 'in_viaggio'. Rispondi SOLO con un oggetto JSON valido nel formato {"orderedIds": ["id1", "id2", ...], "note": "breve spiegazione di 1 riga dell'ordine scelto"}. Lista incarichi: ${JSON.stringify(payloadList)}`;
-
-                    const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            contents: [{ role: 'user', parts: [{ text: prompt }] }],
-                            generationConfig: { responseMimeType: "application/json" }
-                        })
-                    });
-                    const data = await resp.json();
-                    if (resp.ok) {
-                        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-                        const parsed = JSON.parse(rawText);
-                        if (Array.isArray(parsed.orderedIds) && parsed.orderedIds.length > 0) {
-                            const mapById = new Map(tasks.map(t => [t.id, t]));
-                            const ordered = [];
-                            parsed.orderedIds.forEach(id => {
-                                if (mapById.has(id)) {
-                                    ordered.push(mapById.get(id));
-                                    mapById.delete(id);
-                                }
-                            });
-                            mapById.forEach(rem => ordered.push(rem));
-                            renderOptimizedTasksOrder(ordered, parsed.note || 'Percorso ottimizzato con Gemini AI');
-                            showToast("Itinerario ottimizzato con AI!", "success");
-                            return;
-                        }
-                    }
-                } catch (_) {}
-            }
-
-            // Fallback locale intelligente: priorità stato attivo + raggruppamento per zona/CAP/via
-            const sortedLocal = [...tasks].sort((a, b) => {
-                const pA = statusPriority[a.status || 'assegnato'] ?? 2;
-                const pB = statusPriority[b.status || 'assegnato'] ?? 2;
-                if (pA !== pB) return pA - pB;
-
-                const addrA = (a.cliente_indirizzo || '').toLowerCase();
-                const addrB = (b.cliente_indirizzo || '').toLowerCase();
-                const capA = (addrA.match(/\b\d{5}\b/) || [addrA])[0];
-                const capB = (addrB.match(/\b\d{5}\b/) || [addrB])[0];
-                if (capA !== capB) return capA.localeCompare(capB);
-                return addrA.localeCompare(addrB);
-            });
-
-            renderOptimizedTasksOrder(sortedLocal, 'Tappe ordinate per stato attivo e prossimità di zona/CAP');
-            showToast("Itinerario ordinato per zona e priorità!", "success");
         }
 
         function loadDemoData() {
@@ -4635,7 +5062,12 @@ Dati intervento:
             const input = document.getElementById('client_track_code_input');
             const body = document.getElementById('client-trk-body');
 
-            if (logoBox) logoBox.innerHTML = RAW_SVG_LOGO;
+            if (logoBox) {
+                const customLogo = localStorage.getItem('ilt_custom_logo');
+                logoBox.innerHTML = customLogo
+                    ? `<img src="${customLogo}" alt="Logo Aziendale" class="max-h-full w-auto object-contain">`
+                    : RAW_SVG_LOGO;
+            }
             if (input) input.value = code;
             if (view) view.classList.remove('hidden');
 
@@ -5523,5 +5955,66 @@ function parseWorkOrderFromSpatialRows(rows, pageNum) {
     };
 }
 </script>
+
+<!-- MODALE SCELTA PUNTO DI PARTENZA GIRO PERFETTO -->
+<div id="route-start-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
+        <div class="px-5 py-4 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <span class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-sm">
+                    <i class="fas fa-route"></i>
+                </span>
+                <div>
+                    <h3 class="text-sm font-bold text-slate-800">Da dove vuoi iniziare il giro?</h3>
+                    <p class="text-[11px] text-slate-500">Scegli il punto di partenza per calcolare la sequenza</p>
+                </div>
+            </div>
+            <button type="button" onclick="closeRouteStartModal()" class="w-8 h-8 rounded-xl hover:bg-slate-200/70 text-slate-500 flex items-center justify-center transition">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+
+        <div class="p-5 space-y-3">
+            <button type="button" onclick="confirmRouteStart('gps')" class="w-full p-3.5 rounded-xl border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50/40 text-left transition flex items-start gap-3 group">
+                <span class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 mt-0.5">
+                    <i class="fas fa-location-crosshairs"></i>
+                </span>
+                <div>
+                    <div class="text-xs font-bold text-slate-800 group-hover:text-emerald-800">Posizione attuale (GPS)</div>
+                    <div class="text-[11px] text-slate-500">Usa la posizione rilevata ora dal dispositivo</div>
+                </div>
+            </button>
+
+            <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/60 space-y-2.5">
+                <label for="route-custom-start-input" class="flex items-center gap-2 text-xs font-bold text-slate-800">
+                    <i class="fas fa-map-pin text-sky-600"></i> Inserisci prima via o indirizzo di partenza
+                </label>
+                <input
+                    type="text"
+                    id="route-custom-start-input"
+                    placeholder="Es. Via Roma 15, Milano"
+                    class="w-full h-10 px-3 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-sky-500"
+                />
+                <label class="flex items-center gap-2 text-[11px] text-slate-500 cursor-pointer select-none">
+                    <input type="checkbox" id="route-save-start-checkbox" class="rounded border-slate-300 text-sky-600 focus:ring-0" checked />
+                    Ricorda questo indirizzo per la prossima volta
+                </label>
+                <button type="button" onclick="confirmRouteStart('custom')" class="w-full h-9 bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs rounded-xl transition flex items-center justify-center gap-1.5">
+                    <i class="fas fa-play"></i> Parti da questa via
+                </button>
+            </div>
+
+            <button type="button" onclick="confirmRouteStart('first_task')" class="w-full p-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-left transition flex items-center gap-3">
+                <span class="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                    <i class="fas fa-list-ol"></i>
+                </span>
+                <div>
+                    <div class="text-xs font-bold text-slate-800">Usa la prima tappa dell'elenco</div>
+                    <div class="text-[11px] text-slate-500">Calcola il giro partendo dal primo indirizzo disponibile</div>
+                </div>
+            </button>
+        </div>
+    </div>
+</div>
 </body>
 </html>
