@@ -21,7 +21,7 @@
     <!-- Firebase SDKs & Init -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-        import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+        import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, createUserWithEmailAndPassword, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
         import { getFirestore, collection, addDoc, getDocs, doc, updateDoc, deleteDoc, setDoc, getDoc, query, where, onSnapshot, runTransaction } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
         const firebaseConfig = {
@@ -50,7 +50,7 @@
             return uid;
         }
 
-        window.FB = { auth, db, signInWithEmailAndPassword, signOut, onAuthStateChanged, createUserWithEmailAndPassword, provisionOperatorAccount, collection, addDoc, getDocs, doc, updateDoc, deleteDoc, setDoc, getDoc, query, where, onSnapshot, runTransaction };
+        window.FB = { auth, db, signInWithEmailAndPassword, signOut, onAuthStateChanged, createUserWithEmailAndPassword, sendPasswordResetEmail, provisionOperatorAccount, collection, addDoc, getDocs, doc, updateDoc, deleteDoc, setDoc, getDoc, query, where, onSnapshot, runTransaction };
 
         window.FB.onAuthStateChanged(window.FB.auth, async (user) => {
             if (user) {
@@ -153,6 +153,11 @@
                             <i class="fas fa-key text-sm"></i>
                         </span>
                         <input type="password" id="login_password" required placeholder="••••••••" class="w-full text-sm pl-10 h-11 border border-slate-200 rounded-xl focus:ring-2 focus:ring-iltBlue focus:border-transparent outline-none transition">
+                    </div>
+                    <div class="flex justify-end pt-1">
+                        <button type="button" onclick="openForgotPasswordModal()" class="text-xs font-semibold text-iltBlue hover:underline">
+                            Password dimenticata?
+                        </button>
                     </div>
                 </div>
 
@@ -2286,16 +2291,172 @@
             container.innerHTML = '';
             usersCache.forEach(u => {
                 const div = document.createElement('div');
-                div.className = "p-3 flex items-center justify-between text-xs";
+                div.className = "p-3 flex items-center justify-between gap-2 text-xs";
                 const roleBadge = u.role === 'admin'
                     ? '<span class="bg-rose-100 text-rose-800 px-2 py-0.5 rounded-full text-[10px] font-bold">Admin</span>'
                     : (u.role === 'rivenditore'
                         ? '<span class="bg-amber-100 text-amber-900 px-2 py-0.5 rounded-full text-[10px] font-bold">Rivenditore</span>'
                         : '<span class="bg-sky-100 text-sky-800 px-2 py-0.5 rounded-full text-[10px] font-bold">Tecnico</span>');
                 const storeSub = u.role === 'rivenditore' && u.store_name ? `<div class="text-[11px] font-semibold text-amber-800 mt-0.5"><i class="fas fa-store mr-1"></i>${escapeHtmlAttr(u.store_name)}</div>` : '';
-                div.innerHTML = `<div><div class="font-bold text-slate-800">${escapeHtmlAttr(u.name || '-')}</div><div class="text-slate-400 font-mono text-[11px]">${escapeHtmlAttr(u.email)}</div>${storeSub}</div><div>${roleBadge}</div>`;
+                const safeUid = escapeHtmlAttr(u.uid || '');
+                const safeLabel = escapeHtmlAttr(u.name || u.email || u.uid || '');
+                const isSelf = !!(window.activeUser && window.activeUser.uid === u.uid);
+                div.innerHTML = `
+                    <div class="min-w-0">
+                        <div class="font-bold text-slate-800 truncate">${escapeHtmlAttr(u.name || '-')}</div>
+                        <div class="text-slate-400 font-mono text-[11px] truncate">${escapeHtmlAttr(u.email || '')}</div>
+                        ${storeSub}
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        ${roleBadge}
+                        <button type="button" onclick="openEditUserModal('${safeUid}')" title="Modifica account" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-sky-100 text-slate-600 hover:text-sky-700 flex items-center justify-center transition">
+                            <i class="fas fa-pen text-[11px]"></i>
+                        </button>
+                        <button type="button" onclick="handleDeleteUser('${safeUid}', '${safeLabel}')" ${isSelf ? 'disabled' : ''} title="${isSelf ? 'Non puoi eliminare il tuo account attivo' : 'Elimina account'}" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-700 disabled:opacity-35 disabled:pointer-events-none flex items-center justify-center transition">
+                            <i class="fas fa-trash text-[11px]"></i>
+                        </button>
+                    </div>
+                `;
                 container.appendChild(div);
             });
+        }
+
+        function openEditUserModal(uid) {
+            const u = (usersCache || []).find(item => item.uid === uid);
+            if (!u) {
+                showToast('Account non trovato.', 'error');
+                return;
+            }
+            document.getElementById('edit_user_uid').value = u.uid || '';
+            document.getElementById('edit_user_email').value = u.email || '';
+            document.getElementById('edit_user_name').value = u.name || '';
+            document.getElementById('edit_user_role').value = u.role || 'tecnico';
+
+            const storeSel = document.getElementById('edit_user_store');
+            if (storeSel && Array.isArray(storesCache)) {
+                storeSel.innerHTML = '<option value="">-- Seleziona Punto Vendita --</option>' +
+                    storesCache.map(s => `<option value="${escapeHtmlAttr(s.id)}">${escapeHtmlAttr(s.name)}</option>`).join('');
+                storeSel.value = u.store_id || '';
+            }
+            toggleEditUserStoreField();
+            document.getElementById('edit-user-modal')?.classList.remove('hidden');
+        }
+
+        function closeEditUserModal() {
+            document.getElementById('edit-user-modal')?.classList.add('hidden');
+        }
+
+        function toggleEditUserStoreField() {
+            const role = document.getElementById('edit_user_role')?.value;
+            document.getElementById('edit-user-store-wrapper')?.classList.toggle('hidden', role !== 'rivenditore');
+        }
+
+        async function handleSaveUserEdit(event) {
+            event.preventDefault();
+            const uid = document.getElementById('edit_user_uid')?.value || '';
+            const name = (document.getElementById('edit_user_name')?.value || '').trim();
+            const role = document.getElementById('edit_user_role')?.value || 'tecnico';
+            const storeId = role === 'rivenditore' ? (document.getElementById('edit_user_store')?.value || '') : '';
+            const storeObj = (storesCache || []).find(s => s.id === storeId);
+            const storeName = role === 'rivenditore' ? (storeObj?.name || '') : '';
+
+            if (!uid || !name) return;
+            if (role === 'rivenditore' && !storeName) {
+                showToast('Seleziona un punto vendita per il ruolo Rivenditore.', 'warning');
+                return;
+            }
+
+            try {
+                await window.FB.updateDoc(window.FB.doc(window.FB.db, 'users', uid), {
+                    name,
+                    role,
+                    store_id: storeId,
+                    store_name: storeName
+                });
+                if (window.activeUser && window.activeUser.uid === uid) {
+                    window.activeUser.name = name;
+                    window.activeUser.role = role;
+                    window.activeUser.store_id = storeId;
+                    window.activeUser.store_name = storeName;
+                    if (typeof applyUserSession === 'function') applyUserSession();
+                }
+                closeEditUserModal();
+                await loadUsersData();
+                showToast(`Account "${name}" aggiornato.`, 'success');
+            } catch (err) {
+                showToast('Errore modifica account: ' + err.message, 'error');
+            }
+        }
+
+        async function triggerResetPasswordForEditedUser() {
+            const email = (document.getElementById('edit_user_email')?.value || '').trim();
+            if (!email) return;
+            try {
+                await window.FB.sendPasswordResetEmail(window.FB.auth, email);
+                showToast(`Email di reset password inviata a ${email}.`, 'success');
+            } catch (err) {
+                showToast('Errore invio reset: ' + err.message, 'error');
+            }
+        }
+
+        async function handleDeleteUser(uid, label) {
+            if (!uid) return;
+            if (window.activeUser && window.activeUser.uid === uid) {
+                showToast('Non puoi eliminare il tuo stesso account mentre sei connesso.', 'warning');
+                return;
+            }
+            if (!confirm(`Eliminare l'account "${label}" dall'elenco utenti?`)) return;
+            try {
+                await window.FB.deleteDoc(window.FB.doc(window.FB.db, 'users', uid));
+                await loadUsersData();
+                showToast(`Account "${label}" eliminato.`, 'success');
+            } catch (err) {
+                showToast('Errore eliminazione account: ' + err.message, 'error');
+            }
+        }
+
+        function openForgotPasswordModal() {
+            const loginEmail = document.getElementById('login_email')?.value?.trim() || '';
+            const input = document.getElementById('reset_password_email');
+            if (input) input.value = loginEmail;
+            document.getElementById('forgot-password-modal')?.classList.remove('hidden');
+        }
+
+        function closeForgotPasswordModal() {
+            document.getElementById('forgot-password-modal')?.classList.add('hidden');
+        }
+
+        async function handleForgotPasswordSubmit(event) {
+            event.preventDefault();
+            const input = document.getElementById('reset_password_email');
+            const btn = document.getElementById('reset_password_submit_btn');
+            const email = (input?.value || '').trim();
+            if (!email) {
+                showToast('Inserisci un indirizzo email valido.', 'warning');
+                return;
+            }
+            const origHtml = btn ? btn.innerHTML : '';
+            try {
+                if (btn) {
+                    btn.disabled = true;
+                    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Invio...';
+                }
+                await window.FB.sendPasswordResetEmail(window.FB.auth, email);
+                showToast(`Email di recupero inviata a ${email}. Controlla anche Spam.`, 'success');
+                closeForgotPasswordModal();
+            } catch (err) {
+                let msg = 'Errore invio email di recupero.';
+                if (err.code === 'auth/user-not-found') msg = 'Nessun account trovato con questa email.';
+                else if (err.code === 'auth/invalid-email') msg = 'Formato email non valido.';
+                else if (err.code === 'auth/too-many-requests') msg = 'Troppi tentativi. Riprova più tardi.';
+                else if (err.message) msg += ' ' + err.message;
+                showToast(msg, 'error');
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = origHtml;
+                }
+            }
         }
 
         function populateTechnicianSelect() {
@@ -5006,7 +5167,33 @@
             }
         }
 
-        function computeDeliveryEtaInfo(targetTask, techQueue) {
+        function getTodayIsoDate() {
+            const now = new Date();
+            const y = now.getFullYear();
+            const m = String(now.getMonth() + 1).padStart(2, '0');
+            const d = String(now.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function estimateLegMinutes(task) {
+            const info = `${task?.note_logistiche || ''} ${task?.cliente_indirizzo || ''}`.toLowerCase();
+            const isLongLeg = /fuori porta|prov\.|km|statale|autostrada|lunga|lontano|extra/i.test(info);
+            return isLongLeg ? 60 : 35;
+        }
+
+        function copyTrackingLinkFromEl(el) {
+            const url = el?.getAttribute('data-track-url') || '';
+            if (!url) return;
+            if (navigator.clipboard?.writeText) {
+                navigator.clipboard.writeText(url).then(() => showToast('Link tracciamento copiato!', 'success')).catch(() => {
+                    showToast('Link: ' + url, 'info');
+                });
+            } else {
+                showToast('Link: ' + url, 'info');
+            }
+        }
+
+        function computeDeliveryEtaInfo(targetTask, techQueue, todayIso = getTodayIsoDate()) {
             const status = targetTask?.status || 'assegnato';
             if (status === 'completato') {
                 return {
@@ -5021,20 +5208,13 @@
                     positionLabel: 'In corso sul posto',
                     stopsAhead: 0,
                     etaText: 'Operatore sul posto',
-                    etaSub: 'Il tecnico/operatore ha avviato l\'intervento o la consegna.'
-                };
-            }
-            if (status === 'in_viaggio') {
-                return {
-                    positionLabel: 'Prossima tappa in arrivo',
-                    stopsAhead: 0,
-                    etaText: targetTask?.doc_time ? `Entro le ${targetTask.doc_time} / In arrivo` : 'In viaggio verso di te',
-                    etaSub: 'L\'operatore è attualmente in movimento.'
+                    etaSub: 'L\'operatore ha avviato la consegna o l\'intervento.'
                 };
             }
 
-            const activeSorted = (techQueue || [])
+            const activeTodaySorted = (techQueue || [])
                 .filter(t => (t.status || 'assegnato') !== 'completato')
+                .filter(t => !todayIso || !t.doc_date || t.doc_date === todayIso)
                 .sort((a, b) => {
                     const ordA = typeof a.priority_order === 'number' ? a.priority_order : 9999;
                     const ordB = typeof b.priority_order === 'number' ? b.priority_order : 9999;
@@ -5042,29 +5222,91 @@
                     return `${a.doc_date || ''} ${a.doc_time || ''}`.localeCompare(`${b.doc_date || ''} ${b.doc_time || ''}`);
                 });
 
-            const idx = activeSorted.findIndex(t => t.id === targetTask.id);
-            if (idx <= 0) {
+            const idx = activeTodaySorted.findIndex(t => t.id === targetTask.id);
+            const stopsAhead = idx > 0 ? idx : 0;
+
+            if (status === 'in_viaggio') {
+                const legMins = estimateLegMinutes(targetTask);
+                const now = new Date();
+                const etaViaggio = new Date(now.getTime() + legMins * 60000);
+                const hh = String(etaViaggio.getHours()).padStart(2, '0');
+                const mm = String(etaViaggio.getMinutes()).padStart(2, '0');
                 return {
-                    positionLabel: '1° in coda',
-                    stopsAhead: 0,
-                    etaText: targetTask?.doc_time ? `Fascia / Ora ${targetTask.doc_time}` : 'Prossima partenza',
-                    etaSub: 'Nessuna tappa precedente in coda per questo operatore.'
+                    positionLabel: stopsAhead > 0 ? `In viaggio (${stopsAhead} ${stopsAhead === 1 ? 'prima' : 'prima'})` : 'Prossima tappa in arrivo',
+                    stopsAhead,
+                    etaText: targetTask?.doc_time
+                        ? `In viaggio • Stima ~${hh}:${mm} (Prog. ${targetTask.doc_time})`
+                        : `In viaggio • Stima arrivo ~${hh}:${mm}`,
+                    etaSub: `Operatore in movimento (stima ~${legMins} min in base al tragitto).`
                 };
             }
 
-            const stopsAhead = idx;
+            const precedingTasks = idx > 0 ? activeTodaySorted.slice(0, idx) : [];
+            const totalMinsAhead = precedingTasks.reduce((sum, t) => sum + estimateLegMinutes(t), 0);
+
             const now = new Date();
-            const estMins = stopsAhead * 45;
-            const etaDate = new Date(now.getTime() + estMins * 60000);
+            let etaDate = new Date(now.getTime() + totalMinsAhead * 60000);
+
+            if (targetTask?.doc_time && /^\d{1,2}:\d{2}$/.test(targetTask.doc_time.trim())) {
+                const [ph, pm] = targetTask.doc_time.trim().split(':').map(Number);
+                const progDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), ph, pm, 0);
+                if (progDate.getTime() > etaDate.getTime()) {
+                    etaDate = progDate;
+                }
+            }
+
             const hh = String(etaDate.getHours()).padStart(2, '0');
             const mm = String(etaDate.getMinutes()).padStart(2, '0');
 
+            if (stopsAhead === 0) {
+                return {
+                    positionLabel: '1° in coda oggi',
+                    stopsAhead: 0,
+                    etaText: targetTask?.doc_time ? `Orario programmato ${targetTask.doc_time} (Stima ~${hh}:${mm})` : `Stima arrivo ~${hh}:${mm}`,
+                    etaSub: 'Nessuna consegna precedente in coda oggi per questo operatore.'
+                };
+            }
+
             return {
-                positionLabel: `${idx + 1}° in coda (${stopsAhead} ${stopsAhead === 1 ? 'consegna prima' : 'consegne prima'})`,
+                positionLabel: `${idx + 1}° in coda oggi (${stopsAhead} ${stopsAhead === 1 ? 'persona prima' : 'persone prima'})`,
                 stopsAhead,
-                etaText: targetTask?.doc_time ? `Previsto ~${hh}:${mm} (Prog. ${targetTask.doc_time})` : `Stima arrivo ~${hh}:${mm}`,
-                etaSub: `Basata su ${stopsAhead} ${stopsAhead === 1 ? 'tappa precedente' : 'tappe precedenti'} (~45 min/tappa).`
+                etaText: targetTask?.doc_time ? `Stima ~${hh}:${mm} (Prog. ${targetTask.doc_time})` : `Stima arrivo ~${hh}:${mm}`,
+                etaSub: `Basato su ${stopsAhead} ${stopsAhead === 1 ? 'tappa prima' : 'tappe prima'} oggi (${totalMinsAhead} min stimati) e orario programmato.`
             };
+        }
+
+        function sendDeliveryTrackingLinkWhatsApp(taskId) {
+            const task = globalPreReports.find(p => p.id === taskId);
+            if (!task) return;
+
+            const docNum = task.doc_num || '';
+            const link = buildPublicTrackingUrl(docNum);
+            const dayIso = task.doc_date || getTodayIsoDate();
+            const todayQueue = globalPreReports.filter(t =>
+                (t.status || 'assegnato') !== 'completato' &&
+                t.doc_date === dayIso &&
+                (task.assigned_uid ? t.assigned_uid === task.assigned_uid : true)
+            );
+            const eta = computeDeliveryEtaInfo(task, todayQueue, dayIso);
+
+            const text = [
+                `Ciao ${task.cliente_nome || 'Cliente'}, puoi seguire la tua consegna (${docNum}) da questo link:`,
+                link,
+                `Posizione in coda: ${eta.positionLabel}`,
+                `Arrivo stimato: ${eta.etaText}`
+            ].join('\n');
+
+            let digits = String(task.cliente_tel || '').replace(/\D/g, '');
+            if (digits.startsWith('00')) digits = digits.slice(2);
+            if (digits.length >= 9 && digits.length <= 10 && !digits.startsWith('39')) {
+                digits = '39' + digits;
+            }
+
+            const waUrl = digits.length >= 10
+                ? `https://wa.me/${digits}?text=${encodeURIComponent(text)}`
+                : `https://wa.me/?text=${encodeURIComponent(text)}`;
+
+            window.open(waUrl, '_blank', 'noopener');
         }
 
         async function renderClientDeliveryTracking(code) {
@@ -5072,10 +5314,11 @@
             const body = document.getElementById('client-trk-body');
             if (!body) return;
 
+            const safeCode = escapeHtmlAttr(code);
             body.innerHTML = `
                 <div class="text-center py-8 text-slate-500">
                     <i class="fas fa-spinner fa-spin text-2xl text-iltRed mb-2"></i>
-                    <p class="font-semibold">Ricerca stato consegna per <span class="font-mono">${code}</span>...</p>
+                    <p class="font-semibold">Ricerca stato consegna per <span class="font-mono">${safeCode}</span>...</p>
                 </div>
             `;
 
@@ -5084,7 +5327,7 @@
                 body.innerHTML = `
                     <div class="bg-rose-50 border border-rose-200 text-rose-800 p-4 rounded-2xl text-center space-y-1">
                         <div class="font-extrabold">Codice non trovato</div>
-                        <p class="text-[11px]">Nessuna consegna o intervento trovato con il codice <strong class="font-mono">${code}</strong>.</p>
+                        <p class="text-[11px]">Nessuna consegna o intervento trovato con il codice <strong class="font-mono">${safeCode}</strong>.</p>
                     </div>
                 `;
                 return;
@@ -5097,11 +5340,17 @@
             const techName = pre?.assigned_name || hist?.tecnico || 'Operatore incaricato';
             const dateStr = pre?.doc_date || hist?.date || '-';
             const timeStr = pre?.doc_time || hist?.time || '';
+            const filterDay = (pre?.doc_date || hist?.date || getTodayIsoDate());
 
             const queueForTech = (allPre || []).filter(t =>
-                pre?.assigned_uid ? t.assigned_uid === pre.assigned_uid : true
+                (pre?.assigned_uid ? t.assigned_uid === pre.assigned_uid : true) &&
+                (!t.doc_date || t.doc_date === filterDay)
             );
-            const etaInfo = computeDeliveryEtaInfo(pre || { id: hist?.id, status: 'completato', doc_time: timeStr }, queueForTech);
+            const etaInfo = computeDeliveryEtaInfo(
+                pre || { id: hist?.id, status: 'completato', doc_time: timeStr, doc_date: filterDay },
+                queueForTech,
+                filterDay
+            );
 
             const statusMeta = {
                 assegnato: { title: 'In Programma', badge: 'bg-amber-100 text-amber-900', icon: 'fa-calendar-check' },
@@ -5113,7 +5362,12 @@
 
             const queueListHtml = queueForTech
                 .filter(t => (t.status || 'assegnato') !== 'completato')
-                .sort((a, b) => (typeof a.priority_order === 'number' ? a.priority_order : 9999) - (typeof b.priority_order === 'number' ? b.priority_order : 9999))
+                .sort((a, b) => {
+                    const ordA = typeof a.priority_order === 'number' ? a.priority_order : 9999;
+                    const ordB = typeof b.priority_order === 'number' ? b.priority_order : 9999;
+                    if (ordA !== ordB) return ordA - ordB;
+                    return `${a.doc_date || ''} ${a.doc_time || ''}`.localeCompare(`${b.doc_date || ''} ${b.doc_time || ''}`);
+                })
                 .map((t, i) => {
                     const isTarget = pre && t.id === pre.id;
                     const stLbl = t.status === 'in_lavorazione' ? 'Sul posto' : (t.status === 'in_viaggio' ? 'In viaggio' : 'In coda');
@@ -5121,7 +5375,7 @@
                         <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border ${isTarget ? 'bg-rose-50/80 border-rose-300 font-extrabold text-slate-900' : 'bg-white border-slate-100 text-slate-600'}">
                             <div class="flex items-center gap-2 min-w-0">
                                 <span class="w-5 h-5 rounded-full text-[10px] font-mono font-bold flex items-center justify-center shrink-0 ${isTarget ? 'bg-iltRed text-white' : 'bg-slate-200 text-slate-700'}">${i + 1}</span>
-                                <span class="truncate">${isTarget ? 'Tuo indirizzo (' + address + ')' : (t.cliente_indirizzo || 'Tappa in programma')}</span>
+                                <span class="truncate">${isTarget ? 'Tuo indirizzo (' + escapeHtmlAttr(address) + ')' : escapeHtmlAttr(t.cliente_indirizzo || 'Tappa in programma')}</span>
                             </div>
                             <span class="text-[10px] font-bold shrink-0 px-2 py-0.5 rounded-full ${isTarget ? 'bg-iltRed/10 text-iltRed' : 'bg-slate-100 text-slate-600'}">${stLbl}</span>
                         </div>
@@ -5131,7 +5385,7 @@
             body.innerHTML = `
                 <div class="bg-slate-900 text-white p-4 rounded-2xl space-y-2">
                     <div class="flex items-center justify-between gap-2">
-                        <span class="font-mono text-xs font-bold text-rose-300">${docNum}</span>
+                        <span class="font-mono text-xs font-bold text-rose-300">${escapeHtmlAttr(docNum)}</span>
                         <span class="text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full ${curMeta.badge}">${curMeta.title}</span>
                     </div>
                     <div class="text-base font-extrabold flex items-center gap-2">
@@ -5140,26 +5394,26 @@
                     </div>
                     <div class="pt-1 border-t border-slate-800 flex items-center justify-between text-[11px]">
                         <span class="text-slate-400">Coda / Posizione:</span>
-                        <span class="font-bold text-amber-300">${etaInfo.positionLabel}</span>
+                        <span class="font-bold text-amber-300">${escapeHtmlAttr(etaInfo.positionLabel)}</span>
                     </div>
                     <div class="flex items-center justify-between text-[11px]">
                         <span class="text-slate-400">Tempo stimato arrivo:</span>
-                        <span class="font-bold text-emerald-300">${etaInfo.etaText}</span>
+                        <span class="font-bold text-emerald-300">${escapeHtmlAttr(etaInfo.etaText)}</span>
                     </div>
-                    <p class="text-[10px] text-slate-400">${etaInfo.etaSub}</p>
+                    <p class="text-[10px] text-slate-400">${escapeHtmlAttr(etaInfo.etaSub)}</p>
                 </div>
 
                 <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80 space-y-1.5">
                     <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Riepilogo Consegna</div>
-                    <p><strong>Cliente:</strong> ${clientName}</p>
-                    <p><strong>Indirizzo:</strong> ${address}</p>
-                    <p><strong>Data:</strong> ${dateStr} ${timeStr ? '• ' + timeStr : ''}</p>
-                    <p><strong>Operatore:</strong> ${techName}</p>
+                    <p><strong>Cliente:</strong> ${escapeHtmlAttr(clientName)}</p>
+                    <p><strong>Indirizzo:</strong> ${escapeHtmlAttr(address)}</p>
+                    <p><strong>Data:</strong> ${escapeHtmlAttr(dateStr)} ${timeStr ? '&bull; ' + escapeHtmlAttr(timeStr) : ''}</p>
+                    <p><strong>Operatore:</strong> ${escapeHtmlAttr(techName)}</p>
                 </div>
 
                 ${queueListHtml ? `
                     <div class="space-y-1.5">
-                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Sequenza Consegne Operatore</div>
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Sequenza Consegne Operatore (${escapeHtmlAttr(filterDay)})</div>
                         <div class="space-y-1.5">${queueListHtml}</div>
                     </div>
                 ` : ''}
@@ -5228,7 +5482,7 @@
                     ${trackUrl ? `
                         <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 flex items-center justify-between gap-2">
                             <span class="text-[10px] font-mono text-slate-600 truncate">${trackUrl}</span>
-                            <button type="button" onclick="navigator.clipboard?.writeText('${trackUrl.replace(/'/g, "\\'")}').then(() => showToast('Link tracciamento copiato!', 'success'))" class="text-[10px] font-bold bg-slate-200 hover:bg-slate-300 text-slate-800 px-2 py-1 rounded-lg shrink-0">
+                            <button type="button" data-track-url="${escapeHtmlAttr(trackUrl)}" onclick="copyTrackingLinkFromEl(this)" class="text-[10px] font-bold bg-slate-200 hover:bg-slate-300 text-slate-800 px-2 py-1 rounded-lg shrink-0">
                                 Copia Link
                             </button>
                         </div>
@@ -5391,6 +5645,9 @@
                                 ${callActionHtml}
                                 <button type="button" onclick="openTrackingModal('${p.id}')" class="h-10 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl flex items-center justify-center gap-1.5">
                                     <i class="fas fa-location-dot text-sky-600"></i> Stato
+                                </button>
+                                <button type="button" onclick="sendDeliveryTrackingLinkWhatsApp('${p.id}')" class="h-10 px-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-xs rounded-xl flex items-center justify-center gap-1.5" title="Invia link tracciamento su WhatsApp">
+                                    <i class="fab fa-whatsapp"></i> Link WA
                                 </button>
                                 <button type="button" onclick="openPreReportForCompletion('${p.id}')" class="h-10 px-4 bg-iltRed hover:bg-rose-700 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow active:scale-95">
                                     <i class="fas fa-file-signature"></i> ${openBtnLabel}
@@ -5891,6 +6148,147 @@
             return { date, time };
         }
 
+        function extractSerialFromPdfText(str) {
+            const s = String(str || '');
+            const labeled = s.match(/(?:s\/n|s\.n\.|sn|matricola|mat\.?|seriale|serial(?:\s*no\.?)?)\s*[:#=-]?\s*([A-Z0-9._\/-]{4,30})/i);
+            if (labeled && labeled[1]) return labeled[1].trim();
+
+            const tokens = s.match(/\b[A-Z0-9_-]{6,25}\b/gi) || [];
+            const candidate = tokens.find(t =>
+                /[A-Z]/i.test(t) &&
+                /\d/.test(t) &&
+                !/^(BOLLA|CHIAMATA|PARTNER|OPERATORE|CLIENTE|MODELLO|MARCA|NOTE|DATA|ORA|TELEFONI|UBICAZIONE|MERCI|CONSEGNA|BASE|EXPERT|SCIACO|MEDIAWORLD)$/i.test(t)
+            );
+            return candidate ? candidate.trim() : '';
+        }
+
+        function extractQuantityFromPdfText(str, fallback = '1') {
+            const s = String(str || '');
+            const labeled = s.match(/(?:q\.?t[àa]|qty|quantit[àa]|pz\.?|pezzi)\s*[:=]?\s*(\d+(?:[.,]\d+)?)/i);
+            if (labeled && labeled[1]) {
+                return labeled[1].replace(',', '.');
+            }
+            return fallback;
+        }
+
+        function extractProductsFromPdfLines(lines, ubicazioneMerci = '') {
+            const assets = [];
+            if (!Array.isArray(lines) || lines.length === 0) return assets;
+
+            const prodStartIdx = lines.findIndex(l =>
+                /^Prodotto(\s*\|\s*|\s*$)/i.test(l) ||
+                /^Apparecchi per i quali si richiede/i.test(l) ||
+                (/Marca/i.test(l) && /Modello/i.test(l))
+            );
+
+            const stopRegex = /^(note\s*:|note\s+impiegato|note\s+tecnico|ubicazione\s+merci|ritiro\s+saldo|difetto\s+riscontrato|stato\s+finale|firma)/i;
+            const prodEndIdx = lines.findIndex((l, i) => i > (prodStartIdx === -1 ? 0 : prodStartIdx) && stopRegex.test(l));
+
+            if (prodStartIdx !== -1 && prodEndIdx > prodStartIdx) {
+                const rawBlockTokens = [];
+                for (let i = prodStartIdx; i < prodEndIdx; i++) {
+                    const line = lines[i].trim();
+                    if (!line) continue;
+                    if (/^(Prodotto|Quantit[àa]|Codice|Marca|Modello|Apparecchi per i quali si richiede l'intervento)(\s*\|\s*(Prodotto|Quantit[àa]|Codice|Marca|Modello|l'intervento))*$/i.test(line)) {
+                        continue;
+                    }
+                    line.split(/\s*\|\s*/).forEach(seg => {
+                        const cleanSeg = seg.trim();
+                        if (cleanSeg && !/^(Prodotto|Quantit[àa]|Codice|Marca|Modello|Apparecchi per i quali si richiede|l'intervento)$/i.test(cleanSeg)) {
+                            rawBlockTokens.push(cleanSeg);
+                        }
+                    });
+                }
+
+                let currentItem = null;
+                const pushCurrent = () => {
+                    if (!currentItem) return;
+                    if (!currentItem.potenza) currentItem.potenza = '1';
+                    if (!currentItem.sn_ui) {
+                        const combined = `${currentItem.comp} ${currentItem.modello}`;
+                        currentItem.sn_ui = extractSerialFromPdfText(combined);
+                    }
+                    if (currentItem.comp || currentItem.modello || currentItem.gas) {
+                        assets.push(currentItem);
+                    }
+                    currentItem = null;
+                };
+
+                rawBlockTokens.forEach(tok => {
+                    const isProductHeader = /^\d+\.\d{2}\s+.+/i.test(tok) || /^(televisore|lavatrice|frigo|asciugatrice|climatizzatore|caldaia)\b/i.test(tok);
+                    if (isProductHeader) {
+                        pushCurrent();
+                        currentItem = {
+                            comp: tok,
+                            modello: '',
+                            potenza: '1',
+                            gas: '',
+                            sn_ui: '',
+                            sn_ue: '',
+                            ubicazione: ubicazioneMerci || ''
+                        };
+                        return;
+                    }
+
+                    if (!currentItem) {
+                        currentItem = {
+                            comp: '',
+                            modello: '',
+                            potenza: '1',
+                            gas: '',
+                            sn_ui: '',
+                            sn_ue: '',
+                            ubicazione: ubicazioneMerci || ''
+                        };
+                    }
+
+                    const qLabel = extractQuantityFromPdfText(tok, '');
+                    if (qLabel) {
+                        currentItem.potenza = qLabel;
+                        return;
+                    }
+
+                    if (/^\d{1,2}$/.test(tok) && !currentItem.modello && !currentItem.gas) {
+                        currentItem.potenza = tok;
+                        return;
+                    }
+
+                    const snMatch = tok.match(/^(?:s\/n|s\.n\.|sn|matricola|mat\.?|seriale)\s*[:#=-]?\s*([A-Z0-9._\/-]+)$/i);
+                    if (snMatch) {
+                        currentItem.sn_ui = snMatch[1].trim();
+                        return;
+                    }
+
+                    if (/^\d{5,10}$/.test(tok) && !currentItem.gas) {
+                        currentItem.gas = tok;
+                        return;
+                    }
+
+                    if (/^[A-ZÀ-Ü]{2,20}$/.test(tok) && !/[0-9]/.test(tok) && !currentItem.comp.includes('—')) {
+                        currentItem.comp = currentItem.comp ? `${currentItem.comp} — ${tok}` : tok;
+                        return;
+                    }
+
+                    if (/^[A-Z0-9._\/-]{4,30}$/i.test(tok) && !currentItem.modello) {
+                        currentItem.modello = tok;
+                        if (!currentItem.sn_ui && /[A-Z]/i.test(tok) && /\d/.test(tok)) {
+                            currentItem.sn_ui = tok;
+                        }
+                        return;
+                    }
+
+                    if (!currentItem.modello) {
+                        currentItem.modello = tok;
+                    } else {
+                        currentItem.sn_ui = currentItem.sn_ui ? `${currentItem.sn_ui} / ${tok}` : tok;
+                    }
+                });
+                pushCurrent();
+            }
+
+            return assets;
+        }
+
         function parseWorkOrderPage(pageObj) {
             const text = pageObj.fullText || '';
             const lines = pageObj.lines || [];
@@ -5910,7 +6308,6 @@
             const bollaNum = (bollaMatch?.[1] || '').trim();
             const chiamataNum = (chiamataMatch?.[1] || '').trim();
 
-            // Extract Cliente & Indirizzo after "Cliente:"
             let clienteNome = '';
             const addrParts = [];
             let phones = '';
@@ -5924,7 +6321,7 @@
                 }
 
                 const startAddrIdx = sameLineCliente ? clienteIdx + 1 : clienteIdx + 2;
-                for (let i = startAddrIdx; i < Math.min(lines.length, startAddrIdx + 6); i++) {
+                for (let i = startAddrIdx; i < Math.min(lines.length, startAddrIdx + 7); i++) {
                     const ln = lines[i];
                     if (/^Telefoni\s*:/i.test(ln)) {
                         const telSame = ln.replace(/^Telefoni\s*:/i, '').replace(/\|/g, ' / ').trim();
@@ -5944,7 +6341,6 @@
                 }
             }
 
-            // Extract Note, Note impiegato, Note tecnico, Ubicazione merci, RITIRO SALDO PARTNER
             const extractFieldAfterLabel = (labelRegex) => {
                 const idx = lines.findIndex(l => labelRegex.test(l));
                 if (idx === -1) return '';
@@ -5965,49 +6361,7 @@
             const ubicazioneMerci = extractFieldAfterLabel(/^Ubicazione\s*merci\s*:/i);
             const saldoPartner = extractFieldAfterLabel(/RITIRO\s*SALDO\s*PARTNER\s*:/i);
 
-            // Extract product rows between "Marca" / "Modello" header and "Note:"
-            const assets = [];
-            const headerIdx = lines.findIndex(l => /Marca/i.test(l) && /Modello/i.test(l));
-            const endProdIdx = lines.findIndex((l, i) => i > headerIdx && /^Note\s*:/i.test(l));
-            if (headerIdx !== -1 && endProdIdx > headerIdx) {
-                for (let i = headerIdx + 1; i < endProdIdx; i++) {
-                    const rawRow = lines[i].trim();
-                    if (!rawRow) continue;
-                    const parts = rawRow.split(/\s*\|\s*/).map(s => s.trim()).filter(Boolean);
-                    if (parts.length >= 3) {
-                        const prodTitle = parts[0] || '';
-                        const qtyVal = /^\d+(\.\d+)?$/.test(parts[1] || '') ? parts[1] : '1';
-                        const codeOrBrand = parts[2] || '';
-                        const brandVal = parts[3] || '';
-                        const modelVal = parts[4] || '';
-                        if (prodTitle || brandVal || modelVal) {
-                            assets.push({
-                                comp: [brandVal || prodTitle, codeOrBrand ? `(${codeOrBrand})` : ''].filter(Boolean).join(' ').trim(),
-                                modello: modelVal || prodTitle,
-                                potenza: qtyVal,
-                                gas: codeOrBrand,
-                                sn_ui: '',
-                                sn_ue: '',
-                                ubicazione: ubicazioneMerci || ''
-                            });
-                        }
-                    } else {
-                        // Fallback for single-column product line like "2.02 Televisore - 200135 1 0755333 SAMSUNG QE77S90HAT"
-                        const mProd = rawRow.match(/^(.+?)\s+(\d+)\s+(\d{5,})\s+([A-Z0-9._-]+)\s+([A-Z0-9._-]+)$/i);
-                        if (mProd) {
-                            assets.push({
-                                comp: `${mProd[4]} (${mProd[3]})`,
-                                modello: mProd[5],
-                                potenza: mProd[2],
-                                gas: mProd[3],
-                                sn_ui: '',
-                                sn_ue: '',
-                                ubicazione: ubicazioneMerci || ''
-                            });
-                        }
-                    }
-                }
-            }
+            const assets = extractProductsFromPdfLines(lines, ubicazioneMerci);
 
             const hasMeaningfulData = Boolean(bollaNum || chiamataNum || clienteNome || assets.length > 0);
             if (!hasMeaningfulData) {
@@ -6053,8 +6407,9 @@
                 }
             }
 
-            const firstAsset = assets[0] || {};
-            const productSummary = [firstAsset.comp, firstAsset.modello].filter(Boolean).join(' ').trim() || '-';
+            const productSummary = assets.length > 0
+                ? assets.map(a => `${a.comp || ''} ${a.modello || ''} (Q.tà ${a.potenza || '1'}${a.sn_ui ? ` • S/N: ${a.sn_ui}` : ''})`.trim()).join(' | ')
+                : '-';
             const qtySummary = assets.length > 0
                 ? String(assets.reduce((acc, a) => acc + (parseFloat(a.potenza) || 1), 0))
                 : '1';
@@ -6174,6 +6529,13 @@
 
             container.innerHTML = parsedPdfWorkOrders.map((item, idx) => {
                 const isDup = existingDocNums.has((item.doc_num || '').trim().toLowerCase());
+                const assetsSummaryChips = (item.assets || []).map(a => {
+                    const mod = a.modello || '-';
+                    const sn = a.sn_ui || a.sn_ue || '-';
+                    const qty = a.potenza || '1';
+                    return `<span class="inline-block bg-slate-100 text-slate-700 px-2 py-0.5 rounded text-[10px] font-mono">Mod: <strong>${escapeHtmlAttr(mod)}</strong> • S/N: <strong>${escapeHtmlAttr(sn)}</strong> • Q.tà: <strong>${escapeHtmlAttr(qty)}</strong></span>`;
+                }).join(' ');
+
                 return `
                     <div class="p-3.5 rounded-2xl border ${item.selected ? 'bg-white border-indigo-200' : 'bg-slate-50 border-slate-200 opacity-60'} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <label class="flex items-start gap-3 cursor-pointer flex-1 min-w-0">
@@ -6187,7 +6549,8 @@
                                     ${isDup ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800">Già presente</span>` : ''}
                                 </div>
                                 <div class="font-bold text-slate-800 truncate">${escapeHtmlAttr(item.cliente_nome)} — <span class="font-normal text-slate-600">${escapeHtmlAttr(item.cliente_indirizzo || '-')}</span></div>
-                                <div class="text-[11px] text-slate-600 truncate"><strong>Prodotto:</strong> ${escapeHtmlAttr(item.prodotto)} (Q.tà: ${escapeHtmlAttr(item.quantita)}) • <strong>Tel:</strong> ${escapeHtmlAttr(item.cliente_tel || '-')}</div>
+                                <div class="text-[11px] text-slate-600 truncate"><strong>Prodotto:</strong> ${escapeHtmlAttr(item.prodotto)} (Q.tà tot: ${escapeHtmlAttr(item.quantita)}) • <strong>Tel:</strong> ${escapeHtmlAttr(item.cliente_tel || '-')}</div>
+                                <div class="flex flex-wrap gap-1 pt-0.5">${assetsSummaryChips}</div>
                                 ${item.note_logistiche ? `<div class="text-[11px] text-slate-500 truncate">${escapeHtmlAttr(item.note_logistiche)}</div>` : ''}
                             </div>
                         </label>
@@ -6302,5 +6665,99 @@
         }
 
     </script>
+
+    <!-- MODALE RECUPERO PASSWORD -->
+    <div id="forgot-password-modal" class="hidden fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl shadow-2xl border border-slate-100 max-w-sm w-full p-6 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 class="text-sm font-extrabold text-slate-800 flex items-center gap-2">
+                    <i class="fas fa-key text-iltBlue"></i> Recupero Password
+                </h3>
+                <button type="button" onclick="closeForgotPasswordModal()" class="text-slate-400 hover:text-slate-600">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-500">
+                Inserisci l'email aziendale per ricevere il link di reimpostazione password.
+            </p>
+            <form onsubmit="handleForgotPasswordSubmit(event)" class="space-y-3">
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Email Aziendale</label>
+                    <input type="email" id="reset_password_email" required placeholder="tecnico@iltlogistics.it"
+                        class="w-full h-10 text-xs border border-slate-200 rounded-xl px-3 outline-none focus:ring-2 focus:ring-iltBlue">
+                </div>
+                <div class="flex justify-end gap-2 pt-1">
+                    <button type="button" onclick="closeForgotPasswordModal()"
+                        class="px-3.5 h-9 text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl">
+                        Annulla
+                    </button>
+                    <button type="submit" id="reset_password_submit_btn"
+                        class="px-4 h-9 text-xs font-bold text-white bg-iltBlue hover:bg-sky-700 rounded-xl flex items-center gap-1.5">
+                        <i class="fas fa-paper-plane"></i> Invia Link
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODALE MODIFICA ACCOUNT ADMIN -->
+    <div id="edit-user-modal" class="hidden fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl shadow-2xl border border-slate-100 max-w-md w-full p-6 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 class="text-sm font-extrabold text-slate-800 flex items-center gap-2">
+                    <i class="fas fa-user-pen text-iltBlue"></i> Modifica Account
+                </h3>
+                <button type="button" onclick="closeEditUserModal()" class="text-slate-400 hover:text-slate-600">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <form onsubmit="handleSaveUserEdit(event)" class="space-y-3">
+                <input type="hidden" id="edit_user_uid">
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Email</label>
+                    <input type="email" id="edit_user_email" disabled
+                        class="w-full h-10 text-xs border border-slate-200 rounded-xl px-3 bg-slate-100 text-slate-500">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Nome Cognome</label>
+                    <input type="text" id="edit_user_name" required
+                        class="w-full h-10 text-xs border border-slate-200 rounded-xl px-3 outline-none focus:ring-2 focus:ring-iltBlue">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Ruolo</label>
+                    <select id="edit_user_role" onchange="toggleEditUserStoreField()"
+                        class="w-full h-10 text-xs font-bold border border-slate-200 rounded-xl px-3 bg-white text-slate-800">
+                        <option value="tecnico">Tecnico</option>
+                        <option value="rivenditore">Rivenditore</option>
+                        <option value="admin">Amministratore</option>
+                    </select>
+                </div>
+                <div id="edit-user-store-wrapper" class="hidden">
+                    <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Punto Vendita Associato</label>
+                    <select id="edit_user_store"
+                        class="w-full h-10 text-xs font-bold border border-amber-300 rounded-xl px-3 bg-white text-slate-800">
+                        <option value="">-- Seleziona Punto Vendita --</option>
+                    </select>
+                </div>
+                <div class="flex items-center justify-between pt-2 gap-2">
+                    <button type="button" onclick="triggerResetPasswordForEditedUser()"
+                        class="px-3 h-9 text-xs font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-xl flex items-center gap-1.5">
+                        <i class="fas fa-key"></i> Invia Reset
+                    </button>
+                    <div class="flex gap-2">
+                        <button type="button" onclick="closeEditUserModal()"
+                            class="px-3.5 h-9 text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl">
+                            Annulla
+                        </button>
+                        <button type="submit"
+                            class="px-4 h-9 text-xs font-bold text-white bg-sky-600 hover:bg-sky-700 rounded-xl flex items-center gap-1.5">
+                            <i class="fas fa-check"></i> Salva
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
 </body>
 </html>
