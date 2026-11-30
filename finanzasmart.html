@@ -1,0 +1,1664 @@
+<!DOCTYPE html>
+<html lang="it" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FinanzaSmart — Gestione Conto Corrente & Cash</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f6fb;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-soft: rgba(37, 99, 235, 0.12);
+      --income: #10b981;
+      --income-soft: rgba(16, 185, 129, 0.14);
+      --expense: #ef4444;
+      --expense-soft: rgba(239, 68, 68, 0.14);
+      --transfer: #8b5cf6;
+      --transfer-soft: rgba(139, 92, 246, 0.14);
+      --bank: #0284c7;
+      --cash: #d97706;
+      --shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.06), 0 8px 10px -6px rgba(15, 23, 42, 0.04);
+      --radius: 16px;
+    }
+    [data-theme="dark"] {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --border: #263244;
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-hover: #60a5fa;
+      --primary-soft: rgba(59, 130, 246, 0.18);
+      --income: #34d399;
+      --income-soft: rgba(52, 211, 153, 0.16);
+      --expense: #f87171;
+      --expense-soft: rgba(248, 113, 113, 0.16);
+      --transfer: #a78bfa;
+      --transfer-soft: rgba(167, 139, 250, 0.16);
+      --shadow: 0 12px 28px -6px rgba(0, 0, 0, 0.45);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      transition: background 0.25s ease, color 0.25s ease;
+      min-height: 100vh;
+    }
+    button, input, select { font-family: inherit; }
+    .hidden { display: none !important; }
+
+    /* AUTH SCREEN */
+    .auth-wrapper {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: radial-gradient(circle at top right, rgba(37,99,235,0.16), transparent 45%),
+                  radial-gradient(circle at bottom left, rgba(16,185,129,0.14), transparent 45%),
+                  var(--bg);
+    }
+    .auth-card {
+      width: 100%;
+      max-width: 440px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 32px;
+      box-shadow: var(--shadow);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 800;
+      font-size: 1.25rem;
+      letter-spacing: -0.02em;
+    }
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #2563eb, #10b981);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 1.1rem;
+      box-shadow: 0 6px 14px rgba(37,99,235,0.3);
+    }
+    .auth-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--surface-2);
+      padding: 4px;
+      border-radius: 12px;
+      margin: 22px 0 18px;
+      border: 1px solid var(--border);
+    }
+    .auth-tab {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      padding: 9px;
+      border-radius: 9px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .auth-tab.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+    }
+    .form-group { margin-bottom: 14px; }
+    .form-group label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+    .input {
+      width: 100%;
+      padding: 10px 13px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 0.93rem;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-soft);
+      background: var(--surface);
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border: 1px solid transparent;
+      border-radius: 11px;
+      padding: 10px 16px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.18s ease;
+    }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); transform: translateY(-1px); }
+    .btn-outline {
+      background: var(--surface);
+      border-color: var(--border);
+      color: var(--text);
+    }
+    .btn-outline:hover:not(:disabled) { background: var(--surface-2); }
+    .btn-ghost {
+      background: transparent;
+      color: var(--text-muted);
+      padding: 8px 10px;
+    }
+    .btn-ghost:hover { background: var(--surface-2); color: var(--text); }
+    .btn-danger {
+      background: var(--expense-soft);
+      color: var(--expense);
+    }
+    .btn-danger:hover { background: var(--expense); color: #fff; }
+    .btn-block { width: 100%; }
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: var(--text-muted);
+      font-size: 0.8rem;
+      margin: 16px 0;
+    }
+    .divider::before, .divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+    .auth-msg {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      display: none;
+    }
+    .auth-msg.error { display: block; background: var(--expense-soft); color: var(--expense); }
+    .auth-msg.success { display: block; background: var(--income-soft); color: var(--income); }
+
+    /* TOPBAR */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: color-mix(in srgb, var(--surface) 88%, transparent);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .topbar-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .sync-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+    .sync-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--income);
+    }
+    .sync-dot.syncing { background: #f59e0b; animation: pulse 1s infinite; }
+    .sync-dot.offline { background: var(--expense); }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+    .user-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 0.82rem;
+      font-weight: 600;
+      max-width: 210px;
+    }
+    .user-chip span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* MAIN LAYOUT */
+    .container {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 22px 20px 60px;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+      margin-bottom: 22px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow);
+    }
+    .kpi-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+    .kpi-value {
+      font-size: 1.65rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .kpi-sub {
+      margin-top: 6px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+    .badge-bank { background: rgba(2,132,199,0.14); color: var(--bank); }
+    .badge-cash { background: rgba(217,119,6,0.15); color: var(--cash); }
+    .badge-income { background: var(--income-soft); color: var(--income); }
+    .badge-expense { background: var(--expense-soft); color: var(--expense); }
+    .badge-transfer { background: var(--transfer-soft); color: var(--transfer); }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 1024px) {
+      .main-grid { grid-template-columns: 1fr; }
+    }
+
+    /* SEGMENTED TYPE SWITCHER */
+    .type-switch {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: var(--surface-2);
+      padding: 5px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+    .type-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      padding: 9px 6px;
+      border-radius: 9px;
+      font-weight: 700;
+      font-size: 0.83rem;
+      cursor: pointer;
+      transition: 0.18s;
+    }
+    .type-btn.active[data-type="expense"] { background: var(--expense); color: #fff; }
+    .type-btn.active[data-type="income"] { background: var(--income); color: #fff; }
+    .type-btn.active[data-type="transfer"] { background: var(--transfer); color: #fff; }
+
+    .presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+    .preset-chip {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 0.76rem;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .preset-chip:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+    .smart-hint {
+      font-size: 0.78rem;
+      color: var(--primary);
+      background: var(--primary-soft);
+      padding: 7px 11px;
+      border-radius: 9px;
+      margin-bottom: 12px;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .smart-hint.show { display: flex; }
+    .warn-box {
+      font-size: 0.79rem;
+      color: #b45309;
+      background: rgba(245, 158, 11, 0.16);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      padding: 8px 11px;
+      border-radius: 9px;
+      margin-bottom: 12px;
+      display: none;
+    }
+    [data-theme="dark"] .warn-box { color: #fbbf24; }
+    .warn-box.show { display: block; }
+
+    /* CHARTS */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    @media (max-width: 1200px) {
+      .charts-grid { grid-template-columns: 1fr; }
+    }
+    .chart-box {
+      position: relative;
+      height: 220px;
+      width: 100%;
+    }
+
+    /* TABLE & FILTERS */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .filters-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      flex: 1;
+    }
+    .filters-row .input { width: auto; min-width: 140px; padding: 8px 11px; font-size: 0.85rem; }
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+    th {
+      text-align: left;
+      padding: 11px 12px;
+      color: var(--text-muted);
+      font-weight: 700;
+      font-size: 0.77rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      border-bottom: 1px solid var(--border);
+    }
+    td {
+      padding: 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    tr:hover td { background: var(--surface-2); }
+    .amount-pos { color: var(--income); font-weight: 700; }
+    .amount-neg { color: var(--expense); font-weight: 700; }
+    .amount-trf { color: var(--transfer); font-weight: 700; }
+    .actions-cell { display: flex; gap: 6px; justify-content: flex-end; }
+    .icon-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      font-size: 0.85rem;
+    }
+    .icon-btn:hover { border-color: var(--primary); color: var(--primary); }
+    .icon-btn.del:hover { border-color: var(--expense); color: var(--expense); }
+
+    /* TOAST UNDO */
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      right: 22px;
+      z-index: 60;
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 12px 16px;
+      border-radius: 12px;
+      box-shadow: 0 14px 30px rgba(0,0,0,0.3);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.88rem;
+      transform: translateY(120%);
+      opacity: 0;
+      transition: 0.25s ease;
+    }
+    .toast.show { transform: translateY(0); opacity: 1; }
+    .toast button {
+      background: #3b82f6;
+      color: #fff;
+      border: none;
+      padding: 5px 10px;
+      border-radius: 7px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* MODAL */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(4px);
+      display: grid;
+      place-items: center;
+      z-index: 50;
+      padding: 16px;
+    }
+    .modal-card {
+      width: 100%;
+      max-width: 440px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 24px;
+      box-shadow: var(--shadow);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- SCHERMATA AUTENTICAZIONE -->
+  <section id="authSection" class="auth-wrapper">
+    <div class="auth-card">
+      <div class="brand">
+        <div class="brand-icon">€</div>
+        <div>
+          <div>FinanzaSmart</div>
+          <div style="font-size:0.76rem;font-weight:500;color:var(--text-muted)">Conto Corrente & Cash · Cloud Sync</div>
+        </div>
+      </div>
+
+      <div class="auth-tabs">
+        <button type="button" class="auth-tab active" data-auth-mode="login">Accedi</button>
+        <button type="button" class="auth-tab" data-auth-mode="register">Registrati</button>
+      </div>
+
+      <form id="authForm">
+        <div class="form-group">
+          <label for="authEmail">Email</label>
+          <input type="email" id="authEmail" class="input" placeholder="nome@esempio.it" required />
+        </div>
+        <div class="form-group">
+          <label for="authPassword">Password</label>
+          <input type="password" id="authPassword" class="input" placeholder="Almeno 6 caratteri" minlength="6" required />
+        </div>
+        <button type="submit" id="authSubmitBtn" class="btn btn-primary btn-block">Accedi al tuo portafoglio</button>
+      </form>
+
+      <div style="text-align:right;margin-top:8px;">
+        <button type="button" id="resetPwdBtn" class="btn btn-ghost" style="font-size:0.8rem;">Password dimenticata?</button>
+      </div>
+
+      <div class="divider">oppure continua con</div>
+
+      <button type="button" id="googleSignInBtn" class="btn btn-outline btn-block">
+        <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+        Accedi con Google
+      </button>
+
+      <div id="authMessage" class="auth-msg"></div>
+    </div>
+  </section>
+
+  <!-- APPLICAZIONE PRINCIPALE -->
+  <div id="appSection" class="hidden">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <div class="brand-icon">€</div>
+          <span>FinanzaSmart</span>
+        </div>
+
+        <div class="topbar-controls">
+          <select id="periodFilter" class="input" style="width:auto;padding:7px 11px;font-size:0.84rem;" title="Filtro periodo">
+            <option value="current_month">Questo mese</option>
+            <option value="last_month">Mese scorso</option>
+            <option value="last_90">Ultimi 90 giorni</option>
+            <option value="current_year">Anno corrente</option>
+            <option value="all">Tutto lo storico</option>
+          </select>
+
+          <button type="button" id="syncBtn" class="sync-pill" title="Clicca per forzare sincronizzazione Cloud">
+            <span id="syncDot" class="sync-dot"></span>
+            <span id="syncLabel">Cloud attivo</span>
+          </button>
+
+          <button type="button" id="openBalancesModalBtn" class="btn btn-outline" style="padding:7px 12px;font-size:0.83rem;">
+            Saldi iniziali
+          </button>
+
+          <button type="button" id="themeToggleBtn" class="btn btn-outline" style="padding:7px 11px;" title="Cambia tema">
+            🌓
+          </button>
+
+          <div class="user-chip" title="Utente connesso">
+            <span>👤</span>
+            <span id="userEmailDisplay">utente@email.it</span>
+          </div>
+
+          <button type="button" id="logoutBtn" class="btn btn-danger" style="padding:7px 12px;font-size:0.83rem;">
+            Esci
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- KPI CARDS -->
+      <section class="kpi-grid">
+        <div class="card">
+          <div class="kpi-label">
+            <span>Patrimonio Liquido Totale</span>
+            <span class="badge badge-income" id="savingsRateBadge">Risparmio 0%</span>
+          </div>
+          <div class="kpi-value" id="kpiTotal">€ 0,00</div>
+          <div class="kpi-sub" id="kpiTotalSub">Conto Corrente + Cash</div>
+        </div>
+
+        <div class="card">
+          <div class="kpi-label">
+            <span>Conto Corrente</span>
+            <span class="badge badge-bank">Banca / Carte</span>
+          </div>
+          <div class="kpi-value" id="kpiBank">€ 0,00</div>
+          <div class="kpi-sub" id="kpiBankShare">0% della liquidità</div>
+        </div>
+
+        <div class="card">
+          <div class="kpi-label">
+            <span>Cash (Contanti)</span>
+            <span class="badge badge-cash">Portafoglio</span>
+          </div>
+          <div class="kpi-value" id="kpiCash">€ 0,00</div>
+          <div class="kpi-sub" id="kpiCashShare">0% della liquidità</div>
+        </div>
+
+        <div class="card">
+          <div class="kpi-label">
+            <span>Entrate (Periodo)</span>
+            <span class="badge badge-income">+ IN</span>
+          </div>
+          <div class="kpi-value amount-pos" id="kpiIncome">€ 0,00</div>
+          <div class="kpi-sub" id="kpiIncomeCount">0 movimenti</div>
+        </div>
+
+        <div class="card">
+          <div class="kpi-label">
+            <span>Uscite (Periodo)</span>
+            <span class="badge badge-expense">- OUT</span>
+          </div>
+          <div class="kpi-value amount-neg" id="kpiExpense">€ 0,00</div>
+          <div class="kpi-sub" id="kpiNetFlow">Saldo periodo: € 0,00</div>
+        </div>
+      </section>
+
+      <div class="main-grid">
+        <!-- COLONNA SINISTRA: FORM INSERIMENTO / MODIFICA -->
+        <aside class="card">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+            <h2 id="formTitle" style="font-size:1.05rem;font-weight:800;">Nuovo Movimento</h2>
+            <button type="button" id="cancelEditBtn" class="btn btn-ghost hidden" style="font-size:0.8rem;">Annulla modifica</button>
+          </div>
+
+          <div class="type-switch">
+            <button type="button" class="type-btn active" data-type="expense">Uscita</button>
+            <button type="button" class="type-btn" data-type="income">Entrata</button>
+            <button type="button" class="type-btn" data-type="transfer">Giroconto</button>
+          </div>
+
+          <div class="presets" id="presetsContainer">
+            <button type="button" class="preset-chip" data-preset='{"type":"expense","desc":"Spesa supermercato","cat":"Alimentari","acc":"bank"}'>🛒 Spesa</button>
+            <button type="button" class="preset-chip" data-preset='{"type":"expense","desc":"Caffè / Pranzo","cat":"Ristorazione","acc":"cash"}'>☕ Bar/Pranzo</button>
+            <button type="button" class="preset-chip" data-preset='{"type":"expense","desc":"Rifornimento carburante","cat":"Trasporti","acc":"bank"}'>⛽ Carburante</button>
+            <button type="button" class="preset-chip" data-preset='{"type":"income","desc":"Stipendio mensile","cat":"Stipendio","acc":"bank"}'>💼 Stipendio</button>
+            <button type="button" class="preset-chip" data-preset='{"type":"transfer","desc":"Prelievo Bancomat ATM","from":"bank","to":"cash"}'>🏧 Prelievo ATM</button>
+          </div>
+
+          <form id="txForm">
+            <input type="hidden" id="editTxId" value="" />
+
+            <div class="form-group">
+              <label for="txDesc">Descrizione</label>
+              <input type="text" id="txDesc" class="input" placeholder="Es. Spesa Esselunga, Stipendio, Prelievo ATM..." required />
+            </div>
+
+            <div id="smartHint" class="smart-hint">
+              <span id="smartHintText">Suggerimento smart</span>
+              <button type="button" id="applySmartHintBtn" class="btn btn-primary" style="padding:4px 9px;font-size:0.75rem;">Applica</button>
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              <div class="form-group">
+                <label for="txAmount">Importo (€)</label>
+                <input type="number" id="txAmount" class="input" step="0.01" min="0.01" placeholder="0.00" required />
+              </div>
+              <div class="form-group">
+                <label for="txDate">Data</label>
+                <input type="date" id="txDate" class="input" required />
+              </div>
+            </div>
+
+            <!-- CAMPI STANDARD (ENTRATA / USCITA) -->
+            <div id="standardFields">
+              <div class="form-group">
+                <label for="txAccount">Deposito / Metodo</label>
+                <select id="txAccount" class="input">
+                  <option value="bank">🏦 Conto Corrente</option>
+                  <option value="cash">💵 Cash (Contanti)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="txCategory">Categoria</label>
+                <select id="txCategory" class="input"></select>
+              </div>
+            </div>
+
+            <!-- CAMPI GIROCONTO -->
+            <div id="transferFields" class="hidden">
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                <div class="form-group">
+                  <label for="txFromAccount">Da deposito</label>
+                  <select id="txFromAccount" class="input">
+                    <option value="bank">🏦 Conto Corrente</option>
+                    <option value="cash">💵 Cash</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="txToAccount">A deposito</label>
+                  <select id="txToAccount" class="input">
+                    <option value="cash">💵 Cash</option>
+                    <option value="bank">🏦 Conto Corrente</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="txNote">Note (opzionale)</label>
+              <input type="text" id="txNote" class="input" placeholder="Dettagli aggiuntivi..." />
+            </div>
+
+            <div id="balanceWarning" class="warn-box"></div>
+
+            <button type="submit" id="saveTxBtn" class="btn btn-primary btn-block">Registra movimento</button>
+          </form>
+        </aside>
+
+        <!-- COLONNA DESTRA: GRAFICI E STORICO -->
+        <div>
+          <section class="charts-grid">
+            <div class="card">
+              <div class="kpi-label"><span>Entrate vs Uscite (6 Mesi)</span></div>
+              <div class="chart-box"><canvas id="trendChart"></canvas></div>
+            </div>
+            <div class="card">
+              <div class="kpi-label"><span>Uscite per Categoria</span></div>
+              <div class="chart-box"><canvas id="categoryChart"></canvas></div>
+            </div>
+            <div class="card">
+              <div class="kpi-label"><span>Ripartizione Liquidità</span></div>
+              <div class="chart-box"><canvas id="walletChart"></canvas></div>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="toolbar">
+              <div class="filters-row">
+                <input type="search" id="searchInput" class="input" placeholder="🔍 Cerca descrizione, categoria..." />
+                <select id="filterAccount" class="input">
+                  <option value="all">Tutti i depositi</option>
+                  <option value="bank">🏦 Solo Conto Corrente</option>
+                  <option value="cash">💵 Solo Cash</option>
+                </select>
+                <select id="filterType" class="input">
+                  <option value="all">Tutti i tipi</option>
+                  <option value="income">Solo Entrate</option>
+                  <option value="expense">Solo Uscite</option>
+                  <option value="transfer">Solo Giroconti</option>
+                </select>
+              </div>
+              <div style="display:flex;gap:8px;">
+                <button type="button" id="exportCsvBtn" class="btn btn-outline" style="padding:8px 12px;font-size:0.82rem;">CSV</button>
+                <button type="button" id="exportJsonBtn" class="btn btn-outline" style="padding:8px 12px;font-size:0.82rem;">Backup JSON</button>
+              </div>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Data</th>
+                    <th>Descrizione</th>
+                    <th>Categoria</th>
+                    <th>Deposito</th>
+                    <th style="text-align:right;">Importo</th>
+                    <th style="text-align:right;">Azioni</th>
+                  </tr>
+                </thead>
+                <tbody id="txTableBody"></tbody>
+              </table>
+            </div>
+            <div id="emptyState" class="hidden" style="text-align:center;padding:34px 16px;color:var(--text-muted);">
+              Nessun movimento trovato per i filtri selezionati.
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- MODALE SALDI INIZIALI -->
+  <div id="balancesModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h3 style="font-size:1.1rem;font-weight:800;margin-bottom:6px;">Imposta Saldi Iniziali</h3>
+      <p style="font-size:0.84rem;color:var(--text-muted);margin-bottom:16px;">
+        Inserisci la giacenza di partenza dei tuoi depositi prima dei movimenti registrati.
+      </p>
+      <form id="balancesForm">
+        <div class="form-group">
+          <label for="initBankInput">🏦 Saldo iniziale Conto Corrente (€)</label>
+          <input type="number" id="initBankInput" class="input" step="0.01" required />
+        </div>
+        <div class="form-group">
+          <label for="initCashInput">💵 Saldo iniziale Cash / Contanti (€)</label>
+          <input type="number" id="initCashInput" class="input" step="0.01" required />
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:18px;">
+          <button type="button" id="closeBalancesModalBtn" class="btn btn-outline">Annulla</button>
+          <button type="submit" class="btn btn-primary">Salva saldi</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- TOAST UNDO -->
+  <div id="undoToast" class="toast">
+    <span>Movimento eliminato.</span>
+    <button type="button" id="undoDeleteBtn">Annulla</button>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
+    import { getAnalytics, isSupported } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-analytics.js";
+    import {
+      getAuth,
+      onAuthStateChanged,
+      signInWithEmailAndPassword,
+      createUserWithEmailAndPassword,
+      signInWithPopup,
+      GoogleAuthProvider,
+      sendPasswordResetEmail,
+      signOut
+    } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
+    import {
+      getFirestore,
+      collection,
+      doc,
+      setDoc,
+      deleteDoc,
+      onSnapshot,
+      getDocs,
+      writeBatch
+    } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyAgin69jsh97vYSZScme1Yl1EFngvABtzk",
+      authDomain: "finanzasmart-226ed.firebaseapp.com",
+      projectId: "finanzasmart-226ed",
+      storageBucket: "finanzasmart-226ed.firebasestorage.app",
+      messagingSenderId: "877122567841",
+      appId: "1:877122567841:web:02247cbfd1555f877cfae0",
+      measurementId: "G-87CCP4YRSB"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    isSupported().then(ok => { if (ok) getAnalytics(app); }).catch(() => {});
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const googleProvider = new GoogleAuthProvider();
+
+    // CATEGORIE & REGOLE SMART
+    const CATEGORIES = {
+      expense: ["Alimentari", "Ristorazione", "Casa & Bollette", "Trasporti", "Salute", "Shopping", "Svago", "Abbonamenti", "Tasse & Commissioni", "Altro"],
+      income: ["Stipendio", "Freelance / Bonus", "Rimborsi", "Vendite", "Investimenti", "Regali", "Altro"]
+    };
+
+    const SMART_RULES = [
+      { keys: ["esselunga", "coop", "conad", "lidl", "carrefour", "spesa", "supermercato", "pane"], type: "expense", cat: "Alimentari", acc: "bank" },
+      { keys: ["bar", "caffe", "caffè", "pizza", "ristorante", "pranzo", "cena", "gelato"], type: "expense", cat: "Ristorazione", acc: "cash" },
+      { keys: ["eni", "q8", "ip", "benzina", "diesel", "carburante", "autostrada", "telepass", "treno", "metro", "bus", "parcheggio"], type: "expense", cat: "Trasporti", acc: "bank" },
+      { keys: ["affitto", "mutuo", "enel", "luce", "gas", "acqua", "fibra", "tim", "vodafone", "bolletta"], type: "expense", cat: "Casa & Bollette", acc: "bank" },
+      { keys: ["farmacia", "medico", "visita", "dentista"], type: "expense", cat: "Salute", acc: "bank" },
+      { keys: ["netflix", "spotify", "amazon prime", "icloud", "palestra", "abbonamento"], type: "expense", cat: "Abbonamenti", acc: "bank" },
+      { keys: ["stipendio", "busta paga", "accredito", "pensione"], type: "income", cat: "Stipendio", acc: "bank" },
+      { keys: ["fattura", "consulenza", "bonus", "premio"], type: "income", cat: "Freelance / Bonus", acc: "bank" },
+      { keys: ["prelievo", "atm", "bancomat"], type: "transfer", from: "bank", to: "cash" },
+      { keys: ["versamento", "deposito contanti"], type: "transfer", from: "cash", to: "bank" }
+    ];
+
+    // STATO APPLICAZIONE
+    let currentUser = null;
+    let unsubTxs = null;
+    let unsubSettings = null;
+    let transactions = [];
+    let settings = { initialBank: 0, initialCash: 0, theme: "light" };
+    let currentType = "expense";
+    let pendingSmartSuggestion = null;
+    let lastDeletedTx = null;
+    let toastTimer = null;
+    let charts = { trend: null, category: null, wallet: null };
+
+    // ELEMENTI DOM
+    const authSection = document.getElementById("authSection");
+    const appSection = document.getElementById("appSection");
+    const authForm = document.getElementById("authForm");
+    const authEmail = document.getElementById("authEmail");
+    const authPassword = document.getElementById("authPassword");
+    const authSubmitBtn = document.getElementById("authSubmitBtn");
+    const authMessage = document.getElementById("authMessage");
+    let authMode = "login";
+
+    // TEMA
+    function applyTheme(theme) {
+      document.documentElement.setAttribute("data-theme", theme);
+      settings.theme = theme;
+      localStorage.setItem("fs_theme", theme);
+      if (currentUser) renderCharts();
+    }
+    applyTheme(localStorage.getItem("fs_theme") || "light");
+
+    document.getElementById("themeToggleBtn").addEventListener("click", async () => {
+      const next = settings.theme === "dark" ? "light" : "dark";
+      applyTheme(next);
+      if (currentUser) {
+        await setDoc(doc(db, "users", currentUser.uid, "meta", "settings"), settings, { merge: true }).catch(() => {});
+      }
+    });
+
+    // GESTIONE TABS LOGIN / REGISTRAZIONE
+    document.querySelectorAll(".auth-tab").forEach(tab => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".auth-tab").forEach(t => t.classList.remove("active"));
+        tab.classList.add("active");
+        authMode = tab.dataset.authMode;
+        authSubmitBtn.textContent = authMode === "login" ? "Accedi al tuo portafoglio" : "Crea account gratuito";
+        authMessage.className = "auth-msg";
+      });
+    });
+
+    function showAuthMsg(text, type = "error") {
+      authMessage.textContent = text;
+      authMessage.className = `auth-msg ${type}`;
+    }
+
+    authForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      authMessage.className = "auth-msg";
+      authSubmitBtn.disabled = true;
+      try {
+        if (authMode === "login") {
+          await signInWithEmailAndPassword(auth, authEmail.value.trim(), authPassword.value);
+        } else {
+          await createUserWithEmailAndPassword(auth, authEmail.value.trim(), authPassword.value);
+        }
+      } catch (err) {
+        showAuthMsg(mapFirebaseError(err.code));
+      } finally {
+        authSubmitBtn.disabled = false;
+      }
+    });
+
+    document.getElementById("googleSignInBtn").addEventListener("click", async () => {
+      authMessage.className = "auth-msg";
+      try {
+        await signInWithPopup(auth, googleProvider);
+      } catch (err) {
+        showAuthMsg(mapFirebaseError(err.code));
+      }
+    });
+
+    document.getElementById("resetPwdBtn").addEventListener("click", async () => {
+      const email = authEmail.value.trim();
+      if (!email) {
+        showAuthMsg("Inserisci prima la tua email nel campo sopra per ricevere il link di reset.");
+        return;
+      }
+      try {
+        await sendPasswordResetEmail(auth, email);
+        showAuthMsg("Email di recupero password inviata! Controlla la tua casella.", "success");
+      } catch (err) {
+        showAuthMsg(mapFirebaseError(err.code));
+      }
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", () => signOut(auth));
+
+    function mapFirebaseError(code) {
+      const map = {
+        "auth/invalid-credential": "Email o password non corretti.",
+        "auth/user-not-found": "Nessun utente trovato con questa email.",
+        "auth/wrong-password": "Password errata.",
+        "auth/email-already-in-use": "Questa email è già registrata. Prova ad accedere.",
+        "auth/weak-password": "La password deve contenere almeno 6 caratteri.",
+        "auth/popup-closed-by-user": "Accesso con Google annullato."
+      };
+      return map[code] || "Errore di autenticazione: " + code;
+    }
+
+    // STATO SINCRONIZZAZIONE
+    function setSyncStatus(state, label) {
+      const dot = document.getElementById("syncDot");
+      const lbl = document.getElementById("syncLabel");
+      dot.className = "sync-dot" + (state === "syncing" ? " syncing" : state === "offline" ? " offline" : "");
+      lbl.textContent = label;
+    }
+
+    // LISTENER AUTENTICAZIONE
+    onAuthStateChanged(auth, async (user) => {
+      if (unsubTxs) { unsubTxs(); unsubTxs = null; }
+      if (unsubSettings) { unsubSettings(); unsubSettings = null; }
+
+      if (!user) {
+        currentUser = null;
+        appSection.classList.add("hidden");
+        authSection.classList.remove("hidden");
+        return;
+      }
+
+      currentUser = user;
+      document.getElementById("userEmailDisplay").textContent = user.email || user.displayName || "Utente";
+      authSection.classList.add("hidden");
+      appSection.classList.remove("hidden");
+
+      // Carica cache locale immediata dell'utente
+      const cacheKeyTxs = `fs_txs_${user.uid}`;
+      const cacheKeySet = `fs_set_${user.uid}`;
+      try {
+        const cachedTxs = JSON.parse(localStorage.getItem(cacheKeyTxs) || "[]");
+        const cachedSet = JSON.parse(localStorage.getItem(cacheKeySet) || "null");
+        if (cachedTxs.length) transactions = cachedTxs;
+        if (cachedSet) {
+          settings = { ...settings, ...cachedSet };
+          applyTheme(settings.theme || "light");
+        }
+      } catch (_) {}
+      refreshUI();
+
+      // Migrazione automatica di eventuali dati anonimi locali preesistenti
+      await migrateLegacyLocalData(user.uid);
+
+      // Sottoscrizione Firestore Real-time
+      setSyncStatus("syncing", "Sincronizzazione...");
+      const settingsRef = doc(db, "users", user.uid, "meta", "settings");
+      unsubSettings = onSnapshot(settingsRef, (snap) => {
+        if (snap.exists()) {
+          settings = { ...settings, ...snap.data() };
+          localStorage.setItem(cacheKeySet, JSON.stringify(settings));
+          applyTheme(settings.theme || "light");
+          refreshUI();
+        }
+      }, () => setSyncStatus("offline", "Solo locale"));
+
+      const txsCol = collection(db, "users", user.uid, "transactions");
+      unsubTxs = onSnapshot(txsCol, (snapshot) => {
+        transactions = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+        localStorage.setItem(cacheKeyTxs, JSON.stringify(transactions));
+        setSyncStatus("ok", "Cloud sincronizzato");
+        refreshUI();
+      }, () => {
+        setSyncStatus("offline", "Modalità offline");
+      });
+    });
+
+    async function migrateLegacyLocalData(uid) {
+      const legacyRaw = localStorage.getItem("finanzasmart_transactions");
+      if (!legacyRaw) return;
+      try {
+        const legacyItems = JSON.parse(legacyRaw);
+        if (Array.isArray(legacyItems) && legacyItems.length > 0) {
+          const batch = writeBatch(db);
+          legacyItems.forEach(item => {
+            const id = item.id || crypto.randomUUID();
+            batch.set(doc(db, "users", uid, "transactions", id), { ...item, id });
+          });
+          await batch.commit();
+        }
+        localStorage.removeItem("finanzasmart_transactions");
+      } catch (_) {}
+    }
+
+    document.getElementById("syncBtn").addEventListener("click", async () => {
+      if (!currentUser) return;
+      setSyncStatus("syncing", "Aggiornamento...");
+      try {
+        const snap = await getDocs(collection(db, "users", currentUser.uid, "transactions"));
+        transactions = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        localStorage.setItem(`fs_txs_${currentUser.uid}`, JSON.stringify(transactions));
+        refreshUI();
+        setSyncStatus("ok", "Cloud sincronizzato");
+      } catch (_) {
+        setSyncStatus("offline", "Errore rete");
+      }
+    });
+
+    // GESTIONE FORM MOVIMENTI
+    const txDate = document.getElementById("txDate");
+    txDate.value = new Date().toISOString().split("T")[0];
+
+    function populateCategories(type) {
+      const select = document.getElementById("txCategory");
+      const list = CATEGORIES[type] || CATEGORIES.expense;
+      select.innerHTML = list.map(c => `<option value="${c}">${c}</option>`).join("");
+    }
+    populateCategories("expense");
+
+    function setFormType(type) {
+      currentType = type;
+      document.querySelectorAll(".type-btn").forEach(b => {
+        b.classList.toggle("active", b.dataset.type === type);
+      });
+      const isTransfer = type === "transfer";
+      document.getElementById("standardFields").classList.toggle("hidden", isTransfer);
+      document.getElementById("transferFields").classList.toggle("hidden", !isTransfer);
+      if (!isTransfer) populateCategories(type);
+      checkBalanceWarning();
+    }
+
+    document.querySelectorAll(".type-btn").forEach(btn => {
+      btn.addEventListener("click", () => setFormType(btn.dataset.type));
+    });
+
+    // PRESET RAPIDI
+    document.querySelectorAll(".preset-chip").forEach(chip => {
+      chip.addEventListener("click", () => {
+        const p = JSON.parse(chip.dataset.preset);
+        setFormType(p.type);
+        document.getElementById("txDesc").value = p.desc;
+        if (p.type === "transfer") {
+          document.getElementById("txFromAccount").value = p.from;
+          document.getElementById("txToAccount").value = p.to;
+        } else {
+          document.getElementById("txAccount").value = p.acc;
+          document.getElementById("txCategory").value = p.cat;
+        }
+        document.getElementById("txAmount").focus();
+        checkBalanceWarning();
+      });
+    });
+
+    // SUGGERIMENTO SMART DALLA DESCRIZIONE
+    document.getElementById("txDesc").addEventListener("input", (e) => {
+      const val = e.target.value.toLowerCase().trim();
+      const hintBox = document.getElementById("smartHint");
+      if (val.length < 3) {
+        hintBox.classList.remove("show");
+        pendingSmartSuggestion = null;
+        return;
+      }
+      const match = SMART_RULES.find(r => r.keys.some(k => val.includes(k)));
+      if (match) {
+        pendingSmartSuggestion = match;
+        const label = match.type === "transfer"
+          ? `Giroconto (${match.from === "bank" ? "Conto → Cash" : "Cash → Conto"})`
+          : `${match.type === "income" ? "Entrata" : "Uscita"} · ${match.cat} (${match.acc === "bank" ? "Conto" : "Cash"})`;
+        document.getElementById("smartHintText").textContent = "💡 " + label;
+        hintBox.classList.add("show");
+      } else {
+        hintBox.classList.remove("show");
+        pendingSmartSuggestion = null;
+      }
+    });
+
+    document.getElementById("applySmartHintBtn").addEventListener("click", () => {
+      if (!pendingSmartSuggestion) return;
+      const s = pendingSmartSuggestion;
+      setFormType(s.type);
+      if (s.type === "transfer") {
+        document.getElementById("txFromAccount").value = s.from;
+        document.getElementById("txToAccount").value = s.to;
+      } else {
+        document.getElementById("txCategory").value = s.cat;
+        document.getElementById("txAccount").value = s.acc;
+      }
+      document.getElementById("smartHint").classList.remove("show");
+      checkBalanceWarning();
+    });
+
+    // CALCOLO SALDI GLOBALI
+    function computeBalances(excludeId = null) {
+      let bank = Number(settings.initialBank) || 0;
+      let cash = Number(settings.initialCash) || 0;
+      for (const tx of transactions) {
+        if (excludeId && tx.id === excludeId) continue;
+        const amt = Number(tx.amount) || 0;
+        if (tx.type === "income") {
+          if (tx.account === "bank") bank += amt;
+          else cash += amt;
+        } else if (tx.type === "expense") {
+          if (tx.account === "bank") bank -= amt;
+          else cash -= amt;
+        } else if (tx.type === "transfer") {
+          if (tx.fromAccount === "bank") { bank -= amt; cash += amt; }
+          else { cash -= amt; bank += amt; }
+        }
+      }
+      return { bank, cash, total: bank + cash };
+    }
+
+    function checkBalanceWarning() {
+      const warn = document.getElementById("balanceWarning");
+      const amt = parseFloat(document.getElementById("txAmount").value) || 0;
+      const editId = document.getElementById("editTxId").value || null;
+      if (amt <= 0 || currentType === "income") {
+        warn.classList.remove("show");
+        return;
+      }
+      const { bank, cash } = computeBalances(editId);
+      const sourceAcc = currentType === "transfer"
+        ? document.getElementById("txFromAccount").value
+        : document.getElementById("txAccount").value;
+      const available = sourceAcc === "bank" ? bank : cash;
+      if (amt > available) {
+        warn.textContent = `⚠️ Attenzione: l'importo supera la disponibilità attuale su ${sourceAcc === "bank" ? "Conto Corrente" : "Cash"} (${formatEuro(available)}).`;
+        warn.classList.add("show");
+      } else {
+        warn.classList.remove("show");
+      }
+    }
+
+    ["txAmount", "txAccount", "txFromAccount"].forEach(id => {
+      document.getElementById(id).addEventListener("input", checkBalanceWarning);
+      document.getElementById(id).addEventListener("change", checkBalanceWarning);
+    });
+
+    // SINCRONIZZA AUTOMATICA DEPOSITI GIROCONTO
+    document.getElementById("txFromAccount").addEventListener("change", (e) => {
+      document.getElementById("txToAccount").value = e.target.value === "bank" ? "cash" : "bank";
+    });
+    document.getElementById("txToAccount").addEventListener("change", (e) => {
+      document.getElementById("txFromAccount").value = e.target.value === "bank" ? "cash" : "bank";
+    });
+
+    // SALVATAGGIO TRANSAZIONE
+    document.getElementById("txForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!currentUser) return;
+
+      const editId = document.getElementById("editTxId").value;
+      const id = editId || crypto.randomUUID();
+      const amount = parseFloat(document.getElementById("txAmount").value);
+      if (isNaN(amount) || amount <= 0) return;
+
+      const txData = {
+        id,
+        type: currentType,
+        description: document.getElementById("txDesc").value.trim(),
+        amount,
+        date: document.getElementById("txDate").value,
+        note: document.getElementById("txNote").value.trim(),
+        updatedAt: Date.now()
+      };
+
+      if (currentType === "transfer") {
+        txData.fromAccount = document.getElementById("txFromAccount").value;
+        txData.toAccount = document.getElementById("txToAccount").value;
+        txData.category = "Giroconto";
+      } else {
+        txData.account = document.getElementById("txAccount").value;
+        txData.category = document.getElementById("txCategory").value;
+      }
+
+      // Aggiornamento ottimistico locale + Cloud Firestore
+      const idx = transactions.findIndex(t => t.id === id);
+      if (idx >= 0) transactions[idx] = txData;
+      else transactions.unshift(txData);
+      localStorage.setItem(`fs_txs_${currentUser.uid}`, JSON.stringify(transactions));
+      refreshUI();
+      resetForm();
+
+      setSyncStatus("syncing", "Salvataggio...");
+      try {
+        await setDoc(doc(db, "users", currentUser.uid, "transactions", id), txData);
+        setSyncStatus("ok", "Cloud sincronizzato");
+      } catch (_) {
+        setSyncStatus("offline", "Salvato in locale");
+      }
+    });
+
+    function resetForm() {
+      document.getElementById("txForm").reset();
+      document.getElementById("editTxId").value = "";
+      document.getElementById("formTitle").textContent = "Nuovo Movimento";
+      document.getElementById("saveTxBtn").textContent = "Registra movimento";
+      document.getElementById("cancelEditBtn").classList.add("hidden");
+      document.getElementById("smartHint").classList.remove("show");
+      document.getElementById("balanceWarning").classList.remove("show");
+      txDate.value = new Date().toISOString().split("T")[0];
+      setFormType("expense");
+    }
+
+    document.getElementById("cancelEditBtn").addEventListener("click", resetForm);
+
+    // MODIFICA & ELIMINAZIONE + UNDO
+    window.editTransaction = (id) => {
+      const tx = transactions.find(t => t.id === id);
+      if (!tx) return;
+      document.getElementById("editTxId").value = tx.id;
+      document.getElementById("formTitle").textContent = "Modifica Movimento";
+      document.getElementById("saveTxBtn").textContent = "Aggiorna movimento";
+      document.getElementById("cancelEditBtn").classList.remove("hidden");
+
+      setFormType(tx.type);
+      document.getElementById("txDesc").value = tx.description;
+      document.getElementById("txAmount").value = tx.amount;
+      document.getElementById("txDate").value = tx.date;
+      document.getElementById("txNote").value = tx.note || "";
+
+      if (tx.type === "transfer") {
+        document.getElementById("txFromAccount").value = tx.fromAccount;
+        document.getElementById("txToAccount").value = tx.toAccount;
+      } else {
+        document.getElementById("txAccount").value = tx.account;
+        document.getElementById("txCategory").value = tx.category;
+      }
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
+    window.deleteTransaction = async (id) => {
+      const tx = transactions.find(t => t.id === id);
+      if (!tx || !currentUser) return;
+      lastDeletedTx = tx;
+      transactions = transactions.filter(t => t.id !== id);
+      localStorage.setItem(`fs_txs_${currentUser.uid}`, JSON.stringify(transactions));
+      refreshUI();
+      showUndoToast();
+
+      try {
+        await deleteDoc(doc(db, "users", currentUser.uid, "transactions", id));
+      } catch (_) {}
+    };
+
+    function showUndoToast() {
+      const toast = document.getElementById("undoToast");
+      toast.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.remove("show");
+        lastDeletedTx = null;
+      }, 6000);
+    }
+
+    document.getElementById("undoDeleteBtn").addEventListener("click", async () => {
+      if (!lastDeletedTx || !currentUser) return;
+      const restored = lastDeletedTx;
+      lastDeletedTx = null;
+      document.getElementById("undoToast").classList.remove("show");
+      transactions.unshift(restored);
+      localStorage.setItem(`fs_txs_${currentUser.uid}`, JSON.stringify(transactions));
+      refreshUI();
+      await setDoc(doc(db, "users", currentUser.uid, "transactions", restored.id), restored).catch(() => {});
+    });
+
+    // MODALE SALDI INIZIALI
+    const balancesModal = document.getElementById("balancesModal");
+    document.getElementById("openBalancesModalBtn").addEventListener("click", () => {
+      document.getElementById("initBankInput").value = settings.initialBank || 0;
+      document.getElementById("initCashInput").value = settings.initialCash || 0;
+      balancesModal.classList.remove("hidden");
+    });
+    document.getElementById("closeBalancesModalBtn").addEventListener("click", () => balancesModal.classList.add("hidden"));
+
+    document.getElementById("balancesForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      settings.initialBank = parseFloat(document.getElementById("initBankInput").value) || 0;
+      settings.initialCash = parseFloat(document.getElementById("initCashInput").value) || 0;
+      balancesModal.classList.add("hidden");
+      refreshUI();
+      if (currentUser) {
+        localStorage.setItem(`fs_set_${currentUser.uid}`, JSON.stringify(settings));
+        await setDoc(doc(db, "users", currentUser.uid, "meta", "settings"), settings, { merge: true }).catch(() => {});
+      }
+    });
+
+    // FILTRI & RENDERING
+    function formatEuro(num) {
+      return new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(num || 0);
+    }
+
+    function isInSelectedPeriod(dateStr) {
+      const period = document.getElementById("periodFilter").value;
+      if (period === "all") return true;
+      const d = new Date(dateStr + "T00:00:00");
+      const now = new Date();
+      if (period === "current_month") {
+        return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+      }
+      if (period === "last_month") {
+        const last = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+        return d.getMonth() === last.getMonth() && d.getFullYear() === last.getFullYear();
+      }
+      if (period === "last_90") {
+        const diff = (now - d) / (1000 * 60 * 60 * 24);
+        return diff >= 0 && diff <= 90;
+      }
+      if (period === "current_year") {
+        return d.getFullYear() === now.getFullYear();
+      }
+      return true;
+    }
+
+    function getFilteredTransactions() {
+      const q = document.getElementById("searchInput").value.toLowerCase().trim();
+      const acc = document.getElementById("filterAccount").value;
+      const type = document.getElementById("filterType").value;
+
+      return transactions
+        .filter(tx => isInSelectedPeriod(tx.date))
+        .filter(tx => {
+          if (type !== "all" && tx.type !== type) return false;
+          if (acc !== "all") {
+            if (tx.type === "transfer") {
+              if (tx.fromAccount !== acc && tx.toAccount !== acc) return false;
+            } else if (tx.account !== acc) {
+              return false;
+            }
+          }
+          if (q) {
+            const hay = `${tx.description} ${tx.category} ${tx.note || ""}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        })
+        .sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.updatedAt || 0) - (a.updatedAt || 0));
+    }
+
+    function refreshUI() {
+      const { bank, cash, total } = computeBalances();
+      document.getElementById("kpiTotal").textContent = formatEuro(total);
+      document.getElementById("kpiBank").textContent = formatEuro(bank);
+      document.getElementById("kpiCash").textContent = formatEuro(cash);
+
+      const posTotal = Math.max(bank, 0) + Math.max(cash, 0);
+      const bankPct = posTotal > 0 ? Math.round((Math.max(bank, 0) / posTotal) * 100) : 0;
+      const cashPct = posTotal > 0 ? 100 - bankPct : 0;
+      document.getElementById("kpiBankShare").textContent = `${bankPct}% della liquidità`;
+      document.getElementById("kpiCashShare").textContent = `${cashPct}% della liquidità`;
+
+      const periodTxs = transactions.filter(tx => isInSelectedPeriod(tx.date));
+      const incTxs = periodTxs.filter(t => t.type === "income");
+      const expTxs = periodTxs.filter(t => t.type === "expense");
+      const totalInc = incTxs.reduce((s, t) => s + Number(t.amount), 0);
+      const totalExp = expTxs.reduce((s, t) => s + Number(t.amount), 0);
+      const net = totalInc - totalExp;
+      const savingsRate = totalInc > 0 ? Math.round(((totalInc - totalExp) / totalInc) * 100) : 0;
+
+      document.getElementById("kpiIncome").textContent = formatEuro(totalInc);
+      document.getElementById("kpiIncomeCount").textContent = `${incTxs.length} entrate registrate`;
+      document.getElementById("kpiExpense").textContent = formatEuro(totalExp);
+      document.getElementById("kpiNetFlow").textContent = `Flusso netto: ${net >= 0 ? "+" : ""}${formatEuro(net)}`;
+      document.getElementById("savingsRateBadge").textContent = `Risparmio ${savingsRate}%`;
+
+      renderTable();
+      renderCharts();
+    }
+
+    function renderTable() {
+      const list = getFilteredTransactions();
+      const tbody = document.getElementById("txTableBody");
+      const empty = document.getElementById("emptyState");
+
+      if (!list.length) {
+        tbody.innerHTML = "";
+        empty.classList.remove("hidden");
+        return;
+      }
+      empty.classList.add("hidden");
+
+      tbody.innerHTML = list.map(tx => {
+        const formattedDate = new Date(tx.date + "T00:00:00").toLocaleDateString("it-IT", { day: "2-digit", month: "short", year: "numeric" });
+        let accBadge = "";
+        let amtClass = "";
+        let amtPrefix = "";
+
+        if (tx.type === "transfer") {
+          const fromLbl = tx.fromAccount === "bank" ? "Conto" : "Cash";
+          const toLbl = tx.toAccount === "bank" ? "Conto" : "Cash";
+          accBadge = `<span class="badge badge-transfer">⇄ ${fromLbl} → ${toLbl}</span>`;
+          amtClass = "amount-trf";
+          amtPrefix = "⇄ ";
+        } else {
+          accBadge = tx.account === "bank"
+            ? `<span class="badge badge-bank">🏦 Conto Corrente</span>`
+            : `<span class="badge badge-cash">💵 Cash</span>`;
+          amtClass = tx.type === "income" ? "amount-pos" : "amount-neg";
+          amtPrefix = tx.type === "income" ? "+ " : "- ";
+        }
+
+        return `
+          <tr>
+            <td style="white-space:nowrap;color:var(--text-muted);">${formattedDate}</td>
+            <td>
+              <div style="font-weight:600;">${escapeHtml(tx.description)}</div>
+              ${tx.note ? `<div style="font-size:0.76rem;color:var(--text-muted);">${escapeHtml(tx.note)}</div>` : ""}
+            </td>
+            <td><span class="badge" style="background:var(--surface-2);border:1px solid var(--border);">${escapeHtml(tx.category)}</span></td>
+            <td>${accBadge}</td>
+            <td style="text-align:right;white-space:nowrap;" class="${amtClass}">${amtPrefix}${formatEuro(tx.amount)}</td>
+            <td>
+              <div class="actions-cell">
+                <button type="button" class="icon-btn" title="Modifica" onclick="editTransaction('${tx.id}')">✏️</button>
+                <button type="button" class="icon-btn del" title="Elimina" onclick="deleteTransaction('${tx.id}')">🗑️</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function escapeHtml(str) {
+      return String(str || "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+    }
+
+    // GRAFICI CHART.JS
+    function renderCharts() {
+      const textColor = settings.theme === "dark" ? "#94a3b8" : "#64748b";
+      const gridColor = settings.theme === "dark" ? "rgba(148,163,184,0.12)" : "rgba(15,23,42,0.06)";
+
+      // 1. Trend ultimi 6 mesi
+      const months = [];
+      const now = new Date();
+      for (let i = 5; i >= 0; i--) {
+        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        months.push({
+          key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`,
+          label: d.toLocaleDateString("it-IT", { month: "short" })
+        });
+      }
+      const incSeries = months.map(m => transactions.filter(t => t.type === "income" && (t.date || "").startsWith(m.key)).reduce((s, t) => s + Number(t.amount), 0));
+      const expSeries = months.map(m => transactions.filter(t => t.type === "expense" && (t.date || "").startsWith(m.key)).reduce((s, t) => s + Number(t.amount), 0));
+
+      if (charts.trend) charts.trend.destroy();
+      charts.trend = new Chart(document.getElementById("trendChart"), {
+        type: "bar",
+        data: {
+          labels: months.map(m => m.label),
+          datasets: [
+            { label: "Entrate", data: incSeries, backgroundColor: "#10b981", borderRadius: 6 },
+            { label: "Uscite", data: expSeries, backgroundColor: "#ef4444", borderRadius: 6 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: textColor, boxWidth: 12 } } },
+          scales: {
+            x: { ticks: { color: textColor }, grid: { display: false } },
+            y: { ticks: { color: textColor }, grid: { color: gridColor } }
+          }
+        }
+      });
+
+      // 2. Uscite per Categoria (nel periodo selezionato)
+      const periodExp = transactions.filter(t => t.type === "expense" && isInSelectedPeriod(t.date));
+      const catMap = {};
+      periodExp.forEach(t => { catMap[t.category] = (catMap[t.category] || 0) + Number(t.amount); });
+      const catLabels = Object.keys(catMap);
+      const catValues = Object.values(catMap);
+
+      if (charts.category) charts.category.destroy();
+      charts.category = new Chart(document.getElementById("categoryChart"), {
+        type: "doughnut",
+        data: {
+          labels: catLabels.length ? catLabels : ["Nessuna uscita"],
+          datasets: [{
+            data: catValues.length ? catValues : [1],
+            backgroundColor: catValues.length
+              ? ["#3b82f6", "#ef4444", "#f59e0b", "#10b981", "#8b5cf6", "#ec4899", "#06b6d4", "#64748b"]
+              : [gridColor],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: "66%",
+          plugins: { legend: { position: "right", labels: { color: textColor, boxWidth: 11, font: { size: 11 } } } }
+        }
+      });
+
+      // 3. Ripartizione Conto Corrente vs Cash
+      const { bank, cash } = computeBalances();
+      if (charts.wallet) charts.wallet.destroy();
+      charts.wallet = new Chart(document.getElementById("walletChart"), {
+        type: "doughnut",
+        data: {
+          labels: ["Conto Corrente", "Cash (Contanti)"],
+          datasets: [{
+            data: [Math.max(bank, 0), Math.max(cash, 0)],
+            backgroundColor: ["#0284c7", "#d97706"],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: "66%",
+          plugins: { legend: { position: "bottom", labels: { color: textColor, boxWidth: 12 } } }
+        }
+      });
+    }
+
+    // EVENTI FILTRI & EXPORT
+    ["periodFilter", "searchInput", "filterAccount", "filterType"].forEach(id => {
+      document.getElementById(id).addEventListener("input", refreshUI);
+      document.getElementById(id).addEventListener("change", refreshUI);
+    });
+
+    document.getElementById("exportCsvBtn").addEventListener("click", () => {
+      const rows = [["Data", "Tipo", "Descrizione", "Categoria", "Deposito", "Importo", "Note"]];
+      getFilteredTransactions().forEach(t => {
+        const dep = t.type === "transfer" ? `${t.fromAccount}->${t.toAccount}` : t.account;
+        rows.push([t.date, t.type, `"${(t.description || "").replace(/"/g, '""')}"`, t.category, dep, t.amount, `"${(t.note || "").replace(/"/g, '""')}"`]);
+      });
+      downloadFile(rows.map(r => r.join(";")).join("\n"), "finanzasmart_movimenti.csv", "text/csv;charset=utf-8;");
+    });
+
+    document.getElementById("exportJsonBtn").addEventListener("click", () => {
+      const payload = JSON.stringify({ exportedAt: new Date().toISOString(), settings, transactions }, null, 2);
+      downloadFile(payload, "finanzasmart_backup.json", "application/json");
+    });
+
+    function downloadFile(content, filename, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+  </script>
+</body>
+</html>
