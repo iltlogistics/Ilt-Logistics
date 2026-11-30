@@ -4121,17 +4121,18 @@
                 return;
             }
 
-            filtered.forEach(r => {
-                tbody.innerHTML += `
-                    <tr>
-                        <td class="p-2.5 font-mono font-bold text-iltRed">${r.num}</td>
-                        <td class="p-2.5 font-bold text-slate-800">${r.cliente}</td>
-                        <td class="p-2.5 text-slate-600">${r.tipo}</td>
-                        <td class="p-2.5 text-slate-700">${r.tecnico || '-'}</td>
-                        <td class="p-2.5 font-bold text-emerald-600">${r.extraTotal || '€ 0.00'}</td>
-                    </tr>
-                `;
-            });
+            // In generateDailyReportData()
+filtered.forEach(r => {
+    tbody.innerHTML += `
+        <tr>
+            <td class="p-2.5 font-mono font-bold text-iltRed">${escapeHtmlAttr(r.num || '-')}</td>
+            <td class="p-2.5 font-bold text-slate-800">${escapeHtmlAttr(r.cliente || '-')}</td>
+            <td class="p-2.5 text-slate-600">${escapeHtmlAttr(r.tipo || '-')}</td>
+            <td class="p-2.5 text-slate-700">${escapeHtmlAttr(r.tecnico || '-')}</td>
+            <td class="p-2.5 font-bold text-emerald-600">${escapeHtmlAttr(r.extraTotal || '€ 0.00')}</td>
+        </tr>
+    `;
+});
             updateDailyTotals();
         }
 
@@ -4751,15 +4752,15 @@
                 const div = document.createElement('div');
                 div.className = "p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/70 transition";
                 div.innerHTML = `
-                    <div class="space-y-1">
-                        <div class="flex items-center gap-2 flex-wrap">
-                            <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${badgeClass}">${badgeLabel}</span>
-                            <span class="font-mono font-bold text-xs text-iltRed">${item.num}</span>
-                            <span class="text-xs text-slate-400">${item.date || '-'}</span>
-                        </div>
-                        <div class="font-bold text-sm text-slate-800">${item.title}</div>
-                        <div class="text-xs text-slate-500">${item.subtitle}</div>
-                    </div>
+    <div class="space-y-1">
+        <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${badgeClass}">${escapeHtmlAttr(badgeLabel)}</span>
+            <span class="font-mono font-bold text-xs text-iltRed">${escapeHtmlAttr(item.num)}</span>
+            <span class="text-xs text-slate-400">${escapeHtmlAttr(item.date || '-')}</span>
+        </div>
+        <div class="font-bold text-sm text-slate-800">${escapeHtmlAttr(item.title)}</div>
+        <div class="text-xs text-slate-500">${escapeHtmlAttr(item.subtitle)}</div>
+    </div>
                     <div class="flex items-center gap-2 self-end sm:self-center">
                         ${item.extraBadge ? `<span class="text-xs font-extrabold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg">${item.extraBadge}</span>` : ''}
                         <button type="button" onclick="openHistoryDetailModal('${item.docType}', '${item.id}')" class="h-10 px-3 bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs rounded-xl flex items-center gap-1.5 active:scale-95">
@@ -4950,19 +4951,36 @@
         }
 
         function exportPDF() {
-            const element = document.getElementById('print-area');
-            const docNum = document.getElementById('doc_num').value || 'Rapporto';
-            const opt = {
-                margin: [8, 8, 8, 8],
-                filename: `${docNum}.pdf`,
-                image: { type: 'jpeg', quality: 0.95 },
-                html2canvas: { scale: 2, useCORS: true },
-                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
-            };
-            html2pdf().set(opt).from(element).save().then(() => {
-                showToast("PDF generato con successo!", "success");
-            });
-        }
+    const wrapper = document.getElementById('print-area-wrapper');
+    const element = document.getElementById('print-area');
+    const docNum = (document.getElementById('doc_num')?.value || 'Rapporto').trim();
+    if (!element) return;
+
+    const wasHidden = wrapper && wrapper.classList.contains('hidden');
+    if (wasHidden) wrapper.classList.remove('hidden');
+
+    syncToPrint();
+    showToast("Generazione PDF in corso...", "info");
+
+    const opt = {
+        margin: [8, 8, 8, 8],
+        filename: `${docNum}.pdf`,
+        image: { type: 'jpeg', quality: 0.95 },
+        html2canvas: { scale: 2, useCORS: true, logging: false },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+    };
+
+    html2pdf().set(opt).from(element).save()
+        .then(() => {
+            showToast("PDF generato con successo!", "success");
+        })
+        .catch(err => {
+            showToast("Errore generazione PDF: " + (err?.message || err), "error");
+        })
+        .finally(() => {
+            if (wasHidden) wrapper.classList.add('hidden');
+        });
+}
 
         function loadDemoData() {
             if (isResellerRole()) return;
