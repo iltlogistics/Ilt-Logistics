@@ -6420,45 +6420,62 @@
                 pageNum: pageObj.pageNum,
                 selected: true,
                 doc_num: docNum,
-                bolla_num: bollaNum,
-                chiamata_num: chiamataNum,
                 doc_date: docDate,
                 doc_time: docTime,
                 mode,
-                tipo_intervento: rawTipo,
                 cliente_nome: clienteNome || 'Cliente da PDF',
                 cliente_indirizzo: addrParts.join(', '),
                 cliente_tel: phones,
                 rivenditore: partnerName,
-                num_scontrino: bollaNum || chiamataNum,
+                operatore_pdf: operatorName,
+                tipo_intervento: rawTipo,
                 prodotto: productSummary,
                 quantita: qtySummary,
-                assets: assets.length > 0 ? assets : [{ comp: '', modello: '', potenza: '1', gas: '', sn_ui: '', sn_ue: '', ubicazione: ubicazioneMerci }],
+                assets,
                 note_logistiche: logNotes,
-                relazione: logNotes,
-                extraRows,
-                operator_from_pdf: operatorName
+                extraRows
             };
-        }
-
-        function populatePdfAssigneeSelect() {
-            const sel = document.getElementById('pdf_import_assignee_select');
-            if (!sel) return;
-            sel.innerHTML = `<option value="__auto__">Auto da PDF / Da assegnare</option>`;
-            usersCache.forEach(u => {
-                const opt = document.createElement('option');
-                opt.value = u.uid;
-                opt.textContent = `${u.name || u.email} (${(u.role || 'tecnico').toUpperCase()})`;
-                sel.appendChild(opt);
-            });
         }
 
         function openPdfWorkOrderModal() {
             if (isResellerRole()) {
-                showToast('Il ruolo Rivenditore non può importare fogli di lavoro PDF.', 'error');
+                showToast('Funzione non disponibile per il ruolo Rivenditore.', 'error');
                 return;
             }
-            populatePdfAssigneeSelect();
+            parsedPdfWorkOrders = [];
+            parsedPdfSkippedNotes = [];
+
+            const fileInput = document.getElementById('pdf_workorder_file_input');
+            if (fileInput) fileInput.value = '';
+
+            const sel = document.getElementById('pdf_import_assignee_select');
+            if (sel) {
+                sel.innerHTML = `<option value="__auto__">Auto da PDF / Da assegnare</option>`;
+                if (window.activeUser && window.activeUser.role !== 'admin') {
+                    sel.innerHTML += `<option value="${escapeHtmlAttr(window.activeUser.uid)}">${escapeHtmlAttr(window.activeUser.name || window.activeUser.email)}</option>`;
+                } else {
+                    usersCache.forEach(u => {
+                        sel.innerHTML += `<option value="${escapeHtmlAttr(u.uid)}">${escapeHtmlAttr(u.name || u.email)} (${escapeHtmlAttr((u.role || 'tecnico').toUpperCase())})</option>`;
+                    });
+                }
+            }
+
+            document.getElementById('pdf-import-summary-bar')?.classList.add('hidden');
+            const preview = document.getElementById('pdf-import-preview-container');
+            if (preview) {
+                preview.innerHTML = `
+                    <div class="text-center py-8 text-slate-400 border-2 border-dashed border-slate-200 rounded-2xl">
+                        <i class="fas fa-cloud-arrow-up text-2xl text-slate-300 mb-2 block"></i>
+                        <p class="font-semibold">Carica un file PDF per visualizzare l'anteprima degli incarichi rilevati.</p>
+                    </div>
+                `;
+            }
+            const skippedEl = document.getElementById('pdf-import-skipped-info');
+            if (skippedEl) skippedEl.innerText = '';
+
+            const confirmBtn = document.getElementById('btn-confirm-pdf-import');
+            if (confirmBtn) confirmBtn.disabled = true;
+
             document.getElementById('pdf-import-modal')?.classList.remove('hidden');
         }
 
@@ -6470,14 +6487,16 @@
             const file = event.target?.files?.[0];
             if (!file) return;
 
-            const container = document.getElementById('pdf-import-preview-container');
+            const preview = document.getElementById('pdf-import-preview-container');
             const confirmBtn = document.getElementById('btn-confirm-pdf-import');
-            const summaryBar = document.getElementById('pdf-import-summary-bar');
-            const skippedInfo = document.getElementById('pdf-import-skipped-info');
-
             if (confirmBtn) confirmBtn.disabled = true;
-            if (container) {
-                container.innerHTML = `<div class="text-center py-8 text-slate-500"><i class="fas fa-spinner fa-spin text-2xl text-indigo-600 mb-2"></i><p class="font-semibold">Analisi pagine PDF in corso...</p></div>`;
+            if (preview) {
+                preview.innerHTML = `
+                    <div class="text-center py-8 text-slate-500">
+                        <i class="fas fa-spinner fa-spin text-2xl text-indigo-600 mb-2"></i>
+                        <p class="font-semibold">Analisi pagine PDF in corso...</p>
+                    </div>
+                `;
             }
 
             try {
@@ -6485,8 +6504,8 @@
                 parsedPdfWorkOrders = [];
                 parsedPdfSkippedNotes = [];
 
-                pages.forEach(p => {
-                    const parsed = parseWorkOrderPage(p);
+                pages.forEach(pageObj => {
+                    const parsed = parseWorkOrderPage(pageObj);
                     if (parsed.skipReason) {
                         parsedPdfSkippedNotes.push(parsed.skipReason);
                     } else {
@@ -6495,74 +6514,18 @@
                 });
 
                 renderPdfImportPreview();
-                if (summaryBar) summaryBar.classList.remove('hidden');
-                if (skippedInfo) {
-                    skippedInfo.innerText = parsedPdfSkippedNotes.length > 0
-                        ? `Escluse automaticamente: ${parsedPdfSkippedNotes.join(' • ')}`
-                        : '';
-                }
             } catch (err) {
-                parsedPdfWorkOrders = [];
-                if (container) {
-                    container.innerHTML = `<div class="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold">Errore lettura PDF: ${escapeHtmlAttr(err.message)}</div>`;
+                if (preview) {
+                    preview.innerHTML = `<div class="p-4 bg-rose-50 border border-rose-200 text-rose-700 rounded-2xl">Errore lettura PDF: ${escapeHtmlAttr(err.message)}</div>`;
                 }
                 showToast('Errore lettura PDF: ' + err.message, 'error');
             }
         }
 
-        function renderPdfImportPreview() {
-            const container = document.getElementById('pdf-import-preview-container');
-            const statsEl = document.getElementById('pdf-import-stats');
-            const confirmBtn = document.getElementById('btn-confirm-pdf-import');
-            if (!container) return;
-
-            const selectedCount = parsedPdfWorkOrders.filter(x => x.selected).length;
-            if (statsEl) statsEl.innerText = `${selectedCount} / ${parsedPdfWorkOrders.length} fogli selezionati per l'importazione`;
-            if (confirmBtn) confirmBtn.disabled = selectedCount === 0;
-
-            if (parsedPdfWorkOrders.length === 0) {
-                container.innerHTML = `<div class="p-6 text-center text-slate-400 border border-slate-200 rounded-2xl">Nessun foglio di lavoro valido trovato nel PDF.</div>`;
-                return;
-            }
-
-            const existingDocNums = new Set(globalPreReports.map(p => (p.doc_num || '').trim().toLowerCase()).filter(Boolean));
-
-            container.innerHTML = parsedPdfWorkOrders.map((item, idx) => {
-                const isDup = existingDocNums.has((item.doc_num || '').trim().toLowerCase());
-                const assetsSummaryChips = (item.assets || []).map(a => {
-                    const mod = a.modello || '-';
-                    const sn = a.sn_ui || a.sn_ue || '-';
-                    const qty = a.potenza || '1';
-                    return `<span class="inline-block bg-slate-100 text-slate-700 px-2 py-0.5 rounded text-[10px] font-mono">Mod: <strong>${escapeHtmlAttr(mod)}</strong> • S/N: <strong>${escapeHtmlAttr(sn)}</strong> • Q.tà: <strong>${escapeHtmlAttr(qty)}</strong></span>`;
-                }).join(' ');
-
-                return `
-                    <div class="p-3.5 rounded-2xl border ${item.selected ? 'bg-white border-indigo-200' : 'bg-slate-50 border-slate-200 opacity-60'} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <label class="flex items-start gap-3 cursor-pointer flex-1 min-w-0">
-                            <input type="checkbox" ${item.selected ? 'checked' : ''} onchange="toggleSinglePdfRow(${idx}, this.checked)" class="mt-1 rounded text-indigo-600 w-4 h-4 shrink-0">
-                            <div class="space-y-1 min-w-0">
-                                <div class="flex items-center gap-2 flex-wrap">
-                                    <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">Pag. ${item.pageNum}</span>
-                                    <span class="font-mono font-bold text-iltRed">${escapeHtmlAttr(item.doc_num)}</span>
-                                    <span class="text-[11px] text-slate-500 font-semibold">${escapeHtmlAttr(formatDateToIT(item.doc_date))}${item.doc_time ? ' • ' + escapeHtmlAttr(item.doc_time) : ''}</span>
-                                    ${item.rivenditore ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">${escapeHtmlAttr(item.rivenditore)}</span>` : ''}
-                                    ${isDup ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800">Già presente</span>` : ''}
-                                </div>
-                                <div class="font-bold text-slate-800 truncate">${escapeHtmlAttr(item.cliente_nome)} — <span class="font-normal text-slate-600">${escapeHtmlAttr(item.cliente_indirizzo || '-')}</span></div>
-                                <div class="text-[11px] text-slate-600 truncate"><strong>Prodotto:</strong> ${escapeHtmlAttr(item.prodotto)} (Q.tà tot: ${escapeHtmlAttr(item.quantita)}) • <strong>Tel:</strong> ${escapeHtmlAttr(item.cliente_tel || '-')}</div>
-                                <div class="flex flex-wrap gap-1 pt-0.5">${assetsSummaryChips}</div>
-                                ${item.note_logistiche ? `<div class="text-[11px] text-slate-500 truncate">${escapeHtmlAttr(item.note_logistiche)}</div>` : ''}
-                            </div>
-                        </label>
-                    </div>
-                `;
-            }).join('');
-        }
-
-        function toggleSinglePdfRow(idx, checked) {
+        function togglePdfImportedRow(idx, checked) {
             if (!parsedPdfWorkOrders[idx]) return;
             parsedPdfWorkOrders[idx].selected = Boolean(checked);
-            renderPdfImportPreview();
+            updatePdfImportSelectionStats();
         }
 
         function toggleAllPdfImportedRows(checked) {
@@ -6570,57 +6533,125 @@
             renderPdfImportPreview();
         }
 
-        function resolveAssigneeForPdfItem(item, overrideUid) {
-            if (overrideUid && overrideUid !== '__auto__') {
-                const found = usersCache.find(u => u.uid === overrideUid);
-                if (found) return { uid: found.uid, name: found.name || found.email || '' };
+        function updatePdfImportSelectionStats() {
+            const selectedCount = parsedPdfWorkOrders.filter(x => x.selected).length;
+            const statsEl = document.getElementById('pdf-import-stats');
+            if (statsEl) {
+                statsEl.innerText = `${selectedCount} di ${parsedPdfWorkOrders.length} fogli selezionati`;
             }
-            const opFromPdf = (item.operator_from_pdf || '').trim().toLowerCase();
-            if (opFromPdf) {
-                const matchedUser = usersCache.find(u => (u.name || '').toLowerCase().includes(opFromPdf));
-                if (matchedUser) return { uid: matchedUser.uid, name: matchedUser.name || matchedUser.email || '' };
+            const confirmBtn = document.getElementById('btn-confirm-pdf-import');
+            if (confirmBtn) confirmBtn.disabled = selectedCount === 0;
+        }
+
+        function renderPdfImportPreview() {
+            const preview = document.getElementById('pdf-import-preview-container');
+            const summaryBar = document.getElementById('pdf-import-summary-bar');
+            const skippedEl = document.getElementById('pdf-import-skipped-info');
+
+            if (skippedEl) {
+                skippedEl.innerText = parsedPdfSkippedNotes.length > 0
+                    ? `Pagine escluse (${parsedPdfSkippedNotes.length}): ${parsedPdfSkippedNotes.slice(0, 3).join(' • ')}${parsedPdfSkippedNotes.length > 3 ? '...' : ''}`
+                    : '';
             }
-            if (window.activeUser?.role === 'tecnico') {
+
+            if (!preview) return;
+            if (parsedPdfWorkOrders.length === 0) {
+                summaryBar?.classList.add('hidden');
+                preview.innerHTML = `
+                    <div class="p-6 text-center bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl">
+                        Nessun foglio di lavoro valido rilevato nel PDF selezionato.
+                    </div>
+                `;
+                updatePdfImportSelectionStats();
+                return;
+            }
+
+            summaryBar?.classList.remove('hidden');
+            preview.innerHTML = parsedPdfWorkOrders.map((item, idx) => `
+                <label class="block p-3.5 rounded-2xl border ${item.selected ? 'border-indigo-300 bg-indigo-50/30' : 'border-slate-200 bg-white'} cursor-pointer hover:bg-slate-50 transition">
+                    <div class="flex items-start gap-3">
+                        <input type="checkbox" ${item.selected ? 'checked' : ''} onchange="togglePdfImportedRow(${idx}, this.checked)" class="mt-1 rounded text-indigo-600 focus:ring-indigo-500 w-4 h-4 shrink-0">
+                        <div class="flex-1 min-w-0 space-y-1">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <span class="px-2 py-0.5 rounded bg-slate-800 text-white font-mono text-[10px] font-bold">Pag. ${item.pageNum}</span>
+                                    <span class="font-mono font-bold text-iltRed">${escapeHtmlAttr(item.doc_num)}</span>
+                                    <span class="text-slate-500 font-semibold">${escapeHtmlAttr(formatDateToIT(item.doc_date))}${item.doc_time ? ` • ${escapeHtmlAttr(item.doc_time)}` : ''}</span>
+                                </div>
+                                <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-sky-100 text-sky-800">${escapeHtmlAttr(item.tipo_intervento)}</span>
+                            </div>
+                            <div class="font-bold text-slate-800 text-sm">${escapeHtmlAttr(item.cliente_nome)}</div>
+                            <div class="text-slate-600">${escapeHtmlAttr(item.cliente_indirizzo || 'Indirizzo non specificato')}${item.cliente_tel ? ` • Tel: ${escapeHtmlAttr(item.cliente_tel)}` : ''}</div>
+                            <div class="text-[11px] text-slate-500">
+                                <strong>Prodotto:</strong> ${escapeHtmlAttr(item.prodotto)}
+                                ${item.rivenditore ? ` • <strong>Partner:</strong> ${escapeHtmlAttr(item.rivenditore)}` : ''}
+                            </div>
+                            ${item.note_logistiche ? `<div class="text-[11px] text-amber-900 bg-amber-50 border border-amber-200/70 rounded-lg px-2.5 py-1">${escapeHtmlAttr(item.note_logistiche)}</div>` : ''}
+                        </div>
+                    </div>
+                </label>
+            `).join('');
+
+            updatePdfImportSelectionStats();
+        }
+
+        function resolvePdfAssignee(item, forcedAssigneeUid) {
+            if (forcedAssigneeUid && forcedAssigneeUid !== '__auto__') {
+                const u = usersCache.find(x => x.uid === forcedAssigneeUid);
+                if (u) return { uid: u.uid, name: u.name || u.email || '' };
+                if (window.activeUser && window.activeUser.uid === forcedAssigneeUid) {
+                    return { uid: window.activeUser.uid, name: window.activeUser.name || window.activeUser.email || '' };
+                }
+            }
+
+            if (item.operatore_pdf) {
+                const opLower = item.operatore_pdf.toLowerCase();
+                const matched = usersCache.find(u =>
+                    (u.name || '').toLowerCase().includes(opLower) ||
+                    opLower.includes((u.name || '').toLowerCase())
+                );
+                if (matched) return { uid: matched.uid, name: matched.name || matched.email || '' };
+            }
+
+            if (window.activeUser && window.activeUser.role === 'tecnico') {
                 return { uid: window.activeUser.uid, name: window.activeUser.name || window.activeUser.email || '' };
             }
-            return { uid: '', name: item.operator_from_pdf || 'Da assegnare' };
+
+            return { uid: '', name: item.operatore_pdf || '' };
         }
 
         async function confirmImportPdfWorkOrders() {
-            const toImport = parsedPdfWorkOrders.filter(x => x.selected);
-            if (toImport.length === 0) {
-                showToast('Seleziona almeno un foglio di lavoro da importare.', 'info');
-                return;
-            }
+            const selectedItems = parsedPdfWorkOrders.filter(x => x.selected);
+            if (selectedItems.length === 0) return;
 
             const btn = document.getElementById('btn-confirm-pdf-import');
             const origHtml = btn ? btn.innerHTML : '';
             if (btn) {
                 btn.disabled = true;
-                btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Importo ${toImport.length}...`;
+                btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Importazione...`;
             }
 
-            const overrideUid = document.getElementById('pdf_import_assignee_select')?.value || '__auto__';
-            let baseOrder = globalPreReports.filter(p => (p.status || 'assegnato') !== 'completato').length;
-
             try {
-                for (let i = 0; i < toImport.length; i++) {
-                    const item = toImport[i];
-                    const assignee = resolveAssigneeForPdfItem(item, overrideUid);
+                const forcedAssignee = document.getElementById('pdf_import_assignee_select')?.value || '__auto__';
+                const basePriority = globalPreReports.filter(p => (p.status || 'assegnato') !== 'completato').length;
+                const nowIso = new Date().toISOString();
+
+                await Promise.all(selectedItems.map((item, idx) => {
+                    const assignee = resolvePdfAssignee(item, forcedAssignee);
                     const extraSum = (item.extraRows || []).reduce((acc, r) => acc + (parseFloat(r.price) || 0), 0);
 
-                    const prereportDoc = {
+                    const payload = {
                         doc_num: item.doc_num,
                         doc_date: item.doc_date,
                         doc_time: item.doc_time,
-                        priority_order: baseOrder + i + 1,
+                        priority_order: basePriority + idx + 1,
                         mode: item.mode || 'base',
                         assigned_uid: assignee.uid,
                         assigned_name: assignee.name,
                         created_by: window.activeUser?.uid || '',
                         created_by_role: window.activeUser?.role || 'admin',
-                        created_by_store: item.rivenditore || '',
-                        created_at: new Date().toISOString(),
+                        created_by_store: window.activeUser?.store_name || '',
+                        created_at: nowIso,
                         cliente_nome: item.cliente_nome,
                         cliente_indirizzo: item.cliente_indirizzo,
                         cliente_cf: '',
@@ -6629,33 +6660,27 @@
                         referente_loco: '',
                         note_logistiche: item.note_logistiche,
                         rivenditore: item.rivenditore,
-                        num_scontrino: item.num_scontrino,
-                        totale_acquisto: '',
+                        num_scontrino: item.doc_num,
+                        totale_acquisto: extraSum > 0 ? `€ ${extraSum.toFixed(2)}` : '',
                         tipo_intervento: item.tipo_intervento,
                         prodotto: item.prodotto,
                         quantita: item.quantita,
                         assets: item.assets,
-                        relazione: item.relazione,
+                        relazione: '',
                         extraRows: item.extraRows || [],
-                        extraTotal: '€ ' + extraSum.toFixed(2),
-                        checklistStates: CHECKLIST_BASE.map(() => true),
+                        extraTotal: `€ ${extraSum.toFixed(2)}`,
+                        checklistStates: [],
                         photos: normalizeReportPhotos(null),
-                        imported_from_pdf: true,
                         status: 'assegnato'
                     };
 
-                    await window.FB.addDoc(window.FB.collection(window.FB.db, "prereports"), prereportDoc);
-                }
+                    return window.FB.addDoc(window.FB.collection(window.FB.db, "prereports"), payload);
+                }));
 
-                showToast(`Importati ${toImport.length} incarichi dal PDF!`, 'success');
-                parsedPdfWorkOrders = [];
-                parsedPdfSkippedNotes = [];
-                const fileInp = document.getElementById('pdf_workorder_file_input');
-                if (fileInp) fileInp.value = '';
                 closePdfWorkOrderModal();
-                switchTab('assigned-tasks');
+                showToast(`${selectedItems.length} incarichi importati dal PDF!`, 'success');
             } catch (err) {
-                showToast('Errore durante l\'importazione: ' + err.message, 'error');
+                showToast('Errore importazione PDF: ' + err.message, 'error');
             } finally {
                 if (btn) {
                     btn.disabled = false;
@@ -6663,70 +6688,50 @@
                 }
             }
         }
-
     </script>
 
     <!-- MODALE RECUPERO PASSWORD -->
-    <div id="forgot-password-modal" class="hidden fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 no-print">
-        <div class="bg-white rounded-2xl shadow-2xl border border-slate-100 max-w-sm w-full p-6 space-y-4">
-            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-                <h3 class="text-sm font-extrabold text-slate-800 flex items-center gap-2">
-                    <i class="fas fa-key text-iltBlue"></i> Recupero Password
-                </h3>
-                <button type="button" onclick="closeForgotPasswordModal()" class="text-slate-400 hover:text-slate-600">
+    <div id="forgot-password-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-6 border border-slate-100 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-sm font-extrabold text-slate-800">Recupero Password</h3>
+                <button type="button" onclick="closeForgotPasswordModal()" class="text-slate-400 hover:text-slate-700 p-1">
                     <i class="fas fa-times"></i>
                 </button>
             </div>
-            <p class="text-xs text-slate-500">
-                Inserisci l'email aziendale per ricevere il link di reimpostazione password.
-            </p>
+            <p class="text-xs text-slate-500">Inserisci la tua email aziendale per ricevere il link di reimpostazione password.</p>
             <form onsubmit="handleForgotPasswordSubmit(event)" class="space-y-3">
-                <div>
-                    <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Email Aziendale</label>
-                    <input type="email" id="reset_password_email" required placeholder="tecnico@iltlogistics.it"
-                        class="w-full h-10 text-xs border border-slate-200 rounded-xl px-3 outline-none focus:ring-2 focus:ring-iltBlue">
-                </div>
-                <div class="flex justify-end gap-2 pt-1">
-                    <button type="button" onclick="closeForgotPasswordModal()"
-                        class="px-3.5 h-9 text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl">
-                        Annulla
-                    </button>
-                    <button type="submit" id="reset_password_submit_btn"
-                        class="px-4 h-9 text-xs font-bold text-white bg-iltBlue hover:bg-sky-700 rounded-xl flex items-center gap-1.5">
-                        <i class="fas fa-paper-plane"></i> Invia Link
-                    </button>
+                <input type="email" id="reset_password_email" required placeholder="nome@iltlogistics.it" class="w-full h-11 text-xs border border-slate-200 rounded-xl px-3 outline-none focus:ring-2 focus:ring-iltBlue">
+                <div class="flex gap-2">
+                    <button type="button" onclick="closeForgotPasswordModal()" class="flex-1 h-10 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl">Annulla</button>
+                    <button type="submit" id="reset_password_submit_btn" class="flex-1 h-10 bg-iltBlue hover:bg-sky-700 text-white font-bold text-xs rounded-xl">Invia Link</button>
                 </div>
             </form>
         </div>
     </div>
 
-    <!-- MODALE MODIFICA ACCOUNT ADMIN -->
-    <div id="edit-user-modal" class="hidden fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 no-print">
-        <div class="bg-white rounded-2xl shadow-2xl border border-slate-100 max-w-md w-full p-6 space-y-4">
-            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-                <h3 class="text-sm font-extrabold text-slate-800 flex items-center gap-2">
-                    <i class="fas fa-user-pen text-iltBlue"></i> Modifica Account
-                </h3>
-                <button type="button" onclick="closeEditUserModal()" class="text-slate-400 hover:text-slate-600">
+    <!-- MODALE MODIFICA ACCOUNT OPERATORE (ADMIN) -->
+    <div id="edit-user-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-6 border border-slate-100 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-sm font-extrabold text-slate-800">Modifica Account Operatore</h3>
+                <button type="button" onclick="closeEditUserModal()" class="text-slate-400 hover:text-slate-700 p-1">
                     <i class="fas fa-times"></i>
                 </button>
             </div>
-            <form onsubmit="handleSaveUserEdit(event)" class="space-y-3">
+            <form onsubmit="handleSaveUserEdit(event)" class="space-y-3 text-xs">
                 <input type="hidden" id="edit_user_uid">
                 <div>
                     <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Email</label>
-                    <input type="email" id="edit_user_email" disabled
-                        class="w-full h-10 text-xs border border-slate-200 rounded-xl px-3 bg-slate-100 text-slate-500">
+                    <input type="email" id="edit_user_email" readonly class="w-full h-10 border border-slate-200 rounded-xl px-3 bg-slate-100 text-slate-500 font-mono">
                 </div>
                 <div>
                     <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Nome Cognome</label>
-                    <input type="text" id="edit_user_name" required
-                        class="w-full h-10 text-xs border border-slate-200 rounded-xl px-3 outline-none focus:ring-2 focus:ring-iltBlue">
+                    <input type="text" id="edit_user_name" required class="w-full h-10 border border-slate-200 rounded-xl px-3 outline-none focus:ring-2 focus:ring-iltBlue">
                 </div>
                 <div>
                     <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Ruolo</label>
-                    <select id="edit_user_role" onchange="toggleEditUserStoreField()"
-                        class="w-full h-10 text-xs font-bold border border-slate-200 rounded-xl px-3 bg-white text-slate-800">
+                    <select id="edit_user_role" onchange="toggleEditUserStoreField()" class="w-full h-10 font-bold border border-slate-200 rounded-xl px-3 bg-white">
                         <option value="tecnico">Tecnico</option>
                         <option value="rivenditore">Rivenditore</option>
                         <option value="admin">Amministratore</option>
@@ -6734,30 +6739,19 @@
                 </div>
                 <div id="edit-user-store-wrapper" class="hidden">
                     <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Punto Vendita Associato</label>
-                    <select id="edit_user_store"
-                        class="w-full h-10 text-xs font-bold border border-amber-300 rounded-xl px-3 bg-white text-slate-800">
+                    <select id="edit_user_store" class="w-full h-10 font-bold border border-amber-300 rounded-xl px-3 bg-white">
                         <option value="">-- Seleziona Punto Vendita --</option>
                     </select>
                 </div>
-                <div class="flex items-center justify-between pt-2 gap-2">
-                    <button type="button" onclick="triggerResetPasswordForEditedUser()"
-                        class="px-3 h-9 text-xs font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-xl flex items-center gap-1.5">
-                        <i class="fas fa-key"></i> Invia Reset
-                    </button>
-                    <div class="flex gap-2">
-                        <button type="button" onclick="closeEditUserModal()"
-                            class="px-3.5 h-9 text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl">
-                            Annulla
-                        </button>
-                        <button type="submit"
-                            class="px-4 h-9 text-xs font-bold text-white bg-sky-600 hover:bg-sky-700 rounded-xl flex items-center gap-1.5">
-                            <i class="fas fa-check"></i> Salva
-                        </button>
-                    </div>
+                <button type="button" onclick="triggerResetPasswordForEditedUser()" class="w-full h-9 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-bold rounded-xl">
+                    <i class="fas fa-key mr-1"></i> Invia Email Reset Password
+                </button>
+                <div class="flex gap-2 pt-1">
+                    <button type="button" onclick="closeEditUserModal()" class="flex-1 h-10 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl">Annulla</button>
+                    <button type="submit" class="flex-1 h-10 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-xl">Salva Modifiche</button>
                 </div>
             </form>
         </div>
     </div>
-
 </body>
 </html>
