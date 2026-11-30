@@ -507,9 +507,6 @@
                 </div>
 
                 <div class="flex items-center gap-2 w-full sm:w-auto overflow-x-auto no-scrollbar">
-                    <button type="button" onclick="generateAIReport()" class="flex-1 sm:flex-none h-10 px-3 bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-1 shadow transition active:scale-95">
-                        <i class="fas fa-robot"></i> AI
-                    </button>
                     <button type="button" id="btn-save-prereport" onclick="saveAsPreReport()" class="hidden flex-1 sm:flex-none h-10 px-3 bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold text-xs rounded-xl flex items-center justify-center gap-1 shadow transition active:scale-95">
                         <i class="fas fa-paper-plane"></i> Assegna
                     </button>
@@ -814,9 +811,6 @@
                             <label class="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
                                 <i class="fas fa-file-pen text-iltRed"></i> Relazione Tecnica Lavorazioni
                             </label>
-                            <button type="button" onclick="generateAIReport()" class="text-xs text-purple-600 font-bold hover:text-purple-800 flex items-center gap-1 py-1">
-                                <i class="fas fa-wand-magic-sparkles"></i> Perfeziona
-                            </button>
                         </div>
                         <textarea id="relazione_tecnica" rows="5" class="w-full text-xs border border-slate-200 rounded-xl p-3 font-sans leading-relaxed outline-none focus:ring-2 focus:ring-iltBlue" placeholder="Descrivere analiticamente le operazioni eseguite..."></textarea>
                     </div>
@@ -1170,17 +1164,6 @@
                             <button onclick="resetDefaultLogo()" class="text-xs text-slate-500 hover:text-iltRed font-medium underline block pt-1">Ripristina Predefinito</button>
                         </div>
                     </div>
-
-                    <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200/80 space-y-3.5">
-                        <h2 class="text-sm font-bold text-slate-800 border-b border-slate-100 pb-3 flex items-center gap-2">
-                            <i class="fas fa-robot text-purple-600"></i> Parametri AI Gemini
-                        </h2>
-                        <div class="space-y-1">
-                            <label class="block text-xs font-bold text-slate-600 uppercase">Gemini API Key</label>
-                            <input type="password" id="gemini_api_key" placeholder="AIzaSy..." class="w-full h-11 text-xs border border-slate-200 rounded-xl px-3 font-mono outline-none">
-                        </div>
-                        <button onclick="saveApiKey()" class="h-10 bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs px-4 rounded-xl transition shadow active:scale-95">Salva Chiave API</button>
-                    </div>
                 </div>
 
                 <div id="admin-stores-management-box" class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200/80 space-y-4">
@@ -1213,50 +1196,6 @@
             </div>
         </section>
     </main>
-
-    <!-- PULSANTE FLOTTANTE ASSISTENTE TECNICO AI -->
-    <button type="button" id="ai-helper-fab" onclick="toggleTechAssistantModal()" title="Assistente Tecnico AI" class="fixed bottom-20 sm:bottom-6 left-4 z-40 h-12 px-4 rounded-full bg-slate-900 hover:bg-slate-800 text-white shadow-2xl border border-slate-700 flex items-center gap-2 text-xs font-extrabold transition active:scale-95 no-print">
-        <span class="w-6 h-6 rounded-full bg-purple-600 text-white flex items-center justify-center">
-            <i class="fas fa-user-astronaut text-xs"></i>
-        </span>
-        <span>Assistente AI</span>
-    </button>
-
-    <!-- MODALE / DRAWER ASSISTENTE TECNICO AI -->
-    <div id="tech-assistant-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 no-print">
-        <div class="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[88vh]">
-            <div class="bg-slate-900 text-white p-4 flex items-center justify-between gap-3">
-                <div class="flex items-center gap-2.5">
-                    <div class="w-9 h-9 rounded-2xl bg-purple-600 flex items-center justify-center text-white shrink-0">
-                        <i class="fas fa-robot"></i>
-                    </div>
-                    <div>
-                        <h3 class="text-xs sm:text-sm font-extrabold tracking-tight">Assistente Tecnico HVAC & Termoidraulica</h3>
-                        <p id="ai-helper-context-badge" class="text-[10px] text-purple-300 font-mono">Contesto: Clima / F-GAS</p>
-                    </div>
-                </div>
-                <div class="flex items-center gap-1.5">
-                    <button type="button" onclick="clearTechAssistantChat()" title="Nuova chat" class="text-slate-400 hover:text-white p-2 rounded-xl hover:bg-slate-800 transition">
-                        <i class="fas fa-rotate-left text-xs"></i>
-                    </button>
-                    <button type="button" onclick="toggleTechAssistantModal()" title="Chiudi" class="text-slate-400 hover:text-white p-2 rounded-xl hover:bg-slate-800 transition">
-                        <i class="fas fa-times text-base"></i>
-                    </button>
-                </div>
-            </div>
-
-            <div id="ai-helper-quick-prompts" class="px-4 py-2.5 bg-slate-50 border-b border-slate-200/70 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0"></div>
-            <div id="ai-helper-messages" class="flex-grow p-4 overflow-y-auto space-y-3 bg-white text-xs"></div>
-
-            <form id="ai-helper-form" onsubmit="handleTechAssistantSubmit(event)" class="p-3 bg-slate-50 border-t border-slate-200 flex items-center gap-2 shrink-0">
-                <input type="text" id="ai-helper-input" placeholder="Chiedi su codici errore, vuoto, pressione gas, norme o compilazione..." class="flex-grow h-11 text-xs bg-white border border-slate-200 rounded-xl px-3.5 outline-none focus:ring-2 focus:ring-purple-600">
-                <button type="submit" id="ai-helper-send-btn" class="h-11 px-4 bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs rounded-xl shadow flex items-center justify-center gap-1.5 transition active:scale-95 shrink-0">
-                    <i class="fas fa-paper-plane"></i> <span>Invia</span>
-                </button>
-            </form>
-        </div>
-    </div>
-
     <!-- BOTTOM BAR FISSA SU SMARTPHONE -->
     <div id="mobile-bottom-bar" class="sm:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 px-3 py-2 flex items-center justify-between gap-2 no-print">
         <button type="button" onclick="switchTab('assigned-tasks')" class="flex-1 h-10 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs flex items-center justify-center gap-1.5 active:scale-95">
@@ -3357,219 +3296,6 @@
             syncPhotosToPrint();
         }
 
-        let techAssistantHistory = [];
-
-        function getTechContextSummary() {
-            const mode = currentReportMode || 'professional';
-            const tipo = document.getElementById('tipo_intervento')?.value || '';
-            const relazione = document.getElementById('relazione_tecnica')?.value || '';
-            const assets = typeof getAssetsData === 'function' ? getAssetsData() : [];
-            const firstAsset = assets[0] || {};
-
-            let modeLabel = 'Clima / F-GAS';
-            if (mode === 'caldaia') modeLabel = 'Caldaia / Termico';
-            else if (mode === 'base') modeLabel = 'Consegna / Base';
-
-            return {
-                mode,
-                modeLabel,
-                tipo,
-                relazione: relazione.slice(0, 300),
-                assetSummary: [firstAsset.comp, firstAsset.modello, firstAsset.potenza, firstAsset.gas].filter(Boolean).join(' ')
-            };
-        }
-
-        function renderTechQuickPrompts() {
-            const bar = document.getElementById('ai-helper-quick-prompts');
-            if (!bar) return;
-            bar.innerHTML = '';
-            const ctx = getTechContextSummary();
-            const prompts = ctx.mode === 'caldaia'
-                ? [
-                    "Controllo tiraggio e analisi fumi: valori attesi",
-                    "Pressione impianto idrico e vaso espansione",
-                    "Come scrivere la relazione tecnica caldaia"
-                ]
-                : ctx.mode === 'base'
-                    ? [
-                        "Cosa verificare alla consegna di un prodotto",
-                        "Come compilare la lista prodotti base"
-                    ]
-                    : [
-                        "Prova tenuta azoto (42 bar) e vuoto: procedura",
-                        "Calcolo CO2 equivalente e soglie F-GAS",
-                        "Bozza relazione tecnica intervento clima"
-                    ];
-
-            prompts.forEach((p) => {
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                btn.className = 'whitespace-nowrap px-3 py-1.5 rounded-full bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 text-[11px] font-semibold transition shrink-0';
-                btn.textContent = p;
-                btn.addEventListener('click', () => askTechAssistantQuick(p));
-                bar.appendChild(btn);
-            });
-        }
-
-        function appendAssistantMessage(role, text) {
-            const box = document.getElementById('ai-helper-messages');
-            if (!box) return;
-            const isUser = role === 'user';
-            const div = document.createElement('div');
-            div.className = `flex ${isUser ? 'justify-end' : 'justify-start'}`;
-            const escaped = text
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/\n/g, '<br>');
-
-            div.innerHTML = `
-                <div class="${isUser
-                    ? 'bg-slate-900 text-white rounded-2xl rounded-br-sm max-w-[85%] px-3.5 py-2.5 leading-relaxed'
-                    : 'bg-slate-100 text-slate-800 rounded-2xl rounded-bl-sm max-w-[90%] px-3.5 py-2.5 leading-relaxed border border-slate-200/70'}">
-                    ${escaped}
-                </div>
-            `;
-            box.appendChild(div);
-            box.scrollTop = box.scrollHeight;
-        }
-
-        function toggleTechAssistantModal() {
-            const modal = document.getElementById('tech-assistant-modal');
-            if (!modal) return;
-            const opening = modal.classList.contains('hidden');
-            if (opening) {
-                const ctx = getTechContextSummary();
-                const badge = document.getElementById('ai-helper-context-badge');
-                if (badge) badge.innerText = `Contesto: ${ctx.modeLabel}${ctx.assetSummary ? ' • ' + ctx.assetSummary : ''}`;
-                renderTechQuickPrompts();
-                const msgBox = document.getElementById('ai-helper-messages');
-                if (msgBox && msgBox.children.length === 0) {
-                    const hasKey = Boolean(getGeminiApiKey());
-                    const keyNote = hasKey
-                        ? 'Motore Gemini AI attivo.'
-                        : 'Nota: non è impostata una Gemini API Key in Impostazioni, quindi userò una guida tecnica locale finché non salvi la chiave.';
-                    appendAssistantMessage(
-                        'assistant',
-                        `Ciao! Sono qui per aiutarti in campo su **${ctx.modeLabel}**. Puoi chiedermi dubbi su prove di tenuta, parametri, normative, codici errore o come completare la relazione tecnica del report.\n\n${keyNote}`
-                    );
-                }
-                modal.classList.remove('hidden');
-                setTimeout(() => document.getElementById('ai-helper-input')?.focus(), 50);
-            } else {
-                modal.classList.add('hidden');
-            }
-        }
-
-        function clearTechAssistantChat() {
-            techAssistantHistory = [];
-            const msgBox = document.getElementById('ai-helper-messages');
-            if (msgBox) msgBox.innerHTML = '';
-            const ctx = getTechContextSummary();
-            appendAssistantMessage('assistant', `Chat azzerata. Dimmi pure qual è il dubbio su **${ctx.modeLabel}**.`);
-        }
-
-        function askTechAssistantQuick(questionText) {
-            const input = document.getElementById('ai-helper-input');
-            if (input) input.value = questionText;
-            document.getElementById('ai-helper-form')?.dispatchEvent(new Event('submit', { cancelable: true }));
-        }
-
-        function buildLocalFallbackTechReply(question) {
-            const q = question.toLowerCase();
-            if (q.includes('relazione') || q.includes('scrivere') || q.includes('bozza')) {
-                const ctx = getTechContextSummary();
-                if (ctx.mode === 'caldaia') {
-                    return "Per una relazione caldaia completa indica: 1) verifica tenuta gas e pressione idraulica (es. 1.2 bar a freddo), 2) pulizia scambiatore/bruciatore/filtri, 3) controllo tiraggio e analisi fumi, 4) prova di accensione e sicurezza in sicurezza.";
-                }
-                return "Per una relazione clima completa indica: 1) posizionamento UI/UE e fissaggi, 2) prova di tenuta con azoto e vuoto spinto con vacuometro, 3) apertura valvole/carica o verifica refrigerante, 4) collaudo a freddo/caldo, scarico condensa e assorbimento elettrico.";
-            }
-            if (q.includes('azoto') || q.includes('vuoto') || q.includes('fgas') || q.includes('f-gas') || q.includes('co2')) {
-                return "Per la prova di tenuta su impianti refrigeranti si pressurizza con azoto secco (es. 30-42 bar a seconda del fluido e delle specifiche costruttore) verificando che non ci siano cali di pressione; segue il vuoto con vacuometro e la registrazione dei kg e delle tonnellate di CO2 equivalente (GWP x kg / 1000).";
-            }
-            if (q.includes('caldaia') || q.includes('fumi') || q.includes('pressione') || q.includes('gas')) {
-                return "Sui generatori termici verifica sempre la tenuta dell'adduzione gas, la pressione del circuito idraulico (generalmente intorno a 1.0–1.5 bar a freddo), il corretto tiraggio/scarico fumi e l'assenza di anomalie su vaso di espansione, valvola di sicurezza e sonde.";
-            }
-            return "Non ho trovata una chiave Gemini configurata (puoi inserirla in Impostazioni > Parametri AI Gemini per risposte AI complete). Nel frattempo, specifica marca/modello, codice errore o fase dell'intervento (es. vuoto, condensa, pressione, collaudo) così ti do un riscontro pratico.";
-        }
-
-        async function handleTechAssistantSubmit(e) {
-            if (e && typeof e.preventDefault === 'function') e.preventDefault();
-            const input = document.getElementById('ai-helper-input');
-            const sendBtn = document.getElementById('ai-helper-send-btn');
-            if (!input) return;
-
-            const question = input.value.trim();
-            if (!question) return;
-
-            input.value = '';
-            appendAssistantMessage('user', question);
-            techAssistantHistory.push({ role: 'user', text: question });
-
-            const apiKey = getGeminiApiKey();
-
-            if (!apiKey) {
-                const fallback = buildLocalFallbackTechReply(question);
-                techAssistantHistory.push({ role: 'model', text: fallback });
-                appendAssistantMessage('assistant', fallback);
-                return;
-            }
-
-            if (sendBtn) sendBtn.disabled = true;
-            const thinkingId = 'ai-thinking-' + Date.now();
-            const box = document.getElementById('ai-helper-messages');
-            if (box) {
-                const loader = document.createElement('div');
-                loader.id = thinkingId;
-                loader.className = 'flex justify-start';
-                loader.innerHTML = `<div class="bg-purple-50 text-purple-700 border border-purple-200 rounded-2xl px-3.5 py-2 text-xs font-medium"><i class="fas fa-circle-notch fa-spin mr-1.5"></i> Sto analizzando...</div>`;
-                box.appendChild(loader);
-                box.scrollTop = box.scrollHeight;
-            }
-
-            try {
-                const ctx = getTechContextSummary();
-                const systemInstruction = `Sei un assistente tecnico esperto per tecnici HVAC, climatizzazione, F-GAS e caldaie/impianti termici in Italia. Rispondi in italiano in modo chiaro, pratico, sintetico e orientato al lavoro sul campo. Contesto attuale del report: modalità=${ctx.modeLabel}, tipologia=${ctx.tipo || 'non indicata'}, apparecchio=${ctx.assetSummary || 'non indicato'}. Ricorda sempre di seguire le istruzioni del costruttore e le normative vigenti in sicurezza.`;
-
-                const contents = techAssistantHistory.slice(-8).map(m => ({
-                    role: m.role === 'user' ? 'user' : 'model',
-                    parts: [{ text: m.text }]
-                }));
-
-                const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        system_instruction: { parts: [{ text: systemInstruction }] },
-                        contents
-                    })
-                });
-
-                const data = await resp.json();
-                document.getElementById(thinkingId)?.remove();
-
-                if (!resp.ok) {
-                    const errMsg = data?.error?.message || `Errore API (${resp.status})`;
-                    appendAssistantMessage('assistant', `Errore durante la chiamata a Gemini: ${errMsg}.\n\n` + buildLocalFallbackTechReply(question));
-                } else {
-                    const replyText = data?.candidates?.[0]?.content?.parts?.map(p => p.text).filter(Boolean).join('\n') || buildLocalFallbackTechReply(question);
-                    techAssistantHistory.push({ role: 'model', text: replyText });
-                    appendAssistantMessage('assistant', replyText);
-                }
-            } catch (err) {
-                document.getElementById(thinkingId)?.remove();
-                appendAssistantMessage('assistant', `Connessione AI non disponibile (${err.message}).\n\n` + buildLocalFallbackTechReply(question));
-            } finally {
-                if (sendBtn) sendBtn.disabled = false;
-                input.focus();
-            }
-        }
-
-        window.toggleTechAssistantModal = toggleTechAssistantModal;
-        window.clearTechAssistantChat = clearTechAssistantChat;
-        window.askTechAssistantQuick = askTechAssistantQuick;
-        window.handleTechAssistantSubmit = handleTechAssistantSubmit;
-
         function showToast(msg, type = 'info') {
             const container = document.getElementById('toast-container');
             if (!container) return;
@@ -3723,157 +3449,6 @@
             };
 
             html2pdf().from(printArea).set(opt).save().then(restorePreview).catch(restorePreview);
-        }
-
-        function getGeminiApiKey() {
-            try {
-                return (localStorage.getItem('ilt_gemini_api_key') || document.getElementById('gemini_api_key')?.value || '').trim();
-            } catch (_) {
-                return '';
-            }
-        }
-
-        function buildLocalTechnicalReportText() {
-            const mode = currentReportMode || 'professional';
-            const tipo = document.getElementById('tipo_intervento')?.value || 'Intervento Tecnico';
-            const assets = getAssetsData().filter(a => a.comp || a.modello || a.sn_ui || a.sn_ue || a.ubicazione);
-            const checkedItems = Array.from(document.querySelectorAll('#checklist-container label'))
-                .filter(lbl => lbl.querySelector('input[type="checkbox"]')?.checked)
-                .map(lbl => lbl.querySelector('span')?.innerText.trim())
-                .filter(Boolean);
-            const existingNotes = (document.getElementById('relazione_tecnica')?.value || '').trim();
-
-            const assetDesc = assets.length > 0
-                ? assets.map((a, idx) => {
-                    if (mode === 'base') {
-                        return `${idx + 1}) ${a.comp || 'Prodotto'} ${a.modello || ''} (Q.tà: ${a.potenza || '1'}${a.gas ? ', Matr.: ' + a.gas : ''})${a.ubicazione ? ' - ' + a.ubicazione : ''}`.trim();
-                    }
-                    const sn = [a.sn_ui ? `UI/S-N: ${a.sn_ui}` : '', a.sn_ue ? `UE/Note: ${a.sn_ue}` : ''].filter(Boolean).join(', ');
-                    return `${idx + 1}) ${a.comp || 'Apparecchiatura'} ${a.modello || ''} ${a.potenza ? '(' + a.potenza + ')' : ''}${a.gas ? ' [' + a.gas + ']' : ''}${sn ? ' - ' + sn : ''}${a.ubicazione ? ' presso ' + a.ubicazione : ''}`.trim();
-                }).join('; ')
-                : 'Apparecchiatura verificata sul luogo di intervento.';
-
-            const lines = [];
-            lines.push(`Attività eseguita: ${tipo}.`);
-            lines.push(`Apparecchiature / Materiali: ${assetDesc}.`);
-
-            if (mode === 'caldaia') {
-                const tenuta = document.getElementById('term_tenuta_gas')?.value || '';
-                const gas = document.getElementById('term_tipo_gas')?.value || '';
-                const press = document.getElementById('term_pressione_idr')?.value || '';
-                const tiraggio = document.getElementById('term_tiraggio')?.value || '';
-                lines.push(`Verifiche termiche: tenuta gas (${tenuta}), alimentazione ${gas}, pressione idraulica ${press}, tiraggio fumario ${tiraggio}.`);
-            } else if (mode === 'professional') {
-                const azoto = document.getElementById('fgas_azoto')?.value || '';
-                const vuoto = document.getElementById('fgas_vuoto')?.value || '';
-                const tipoGas = document.getElementById('fgas_tipo_gas')?.value || '';
-                const kgCarica = document.getElementById('fgas_kg_carica')?.value || '';
-                const co2 = document.getElementById('fgas_co2_eq')?.value || '';
-                const amp = document.getElementById('fgas_ampere')?.value || '';
-                const condensa = document.getElementById('fgas_condensa')?.value || '';
-                lines.push(`Verifiche F-GAS & impianto: tenuta azoto ${azoto}, prova vuoto ${vuoto}, refrigerante ${tipoGas} (${kgCarica} kg, ${co2}), assorbimento ${amp}, scarico condensa ${condensa}.`);
-            }
-
-            if (checkedItems.length > 0) {
-                lines.push(`Controlli superati: ${checkedItems.join(', ')}.`);
-            }
-            if (existingNotes) {
-                lines.push(`Note operative rilevate: ${existingNotes}`);
-            }
-            lines.push('Collaudo funzionale eseguito con esito regolare e area lasciata in ordine.');
-
-            return lines.join('\n');
-        }
-
-        async function generateAIReport() {
-            const relArea = document.getElementById('relazione_tecnica');
-            if (!relArea) return;
-
-            const apiKey = getGeminiApiKey();
-            const mode = currentReportMode || 'professional';
-            const tipo = document.getElementById('tipo_intervento')?.value || 'Intervento Tecnico';
-            const assets = getAssetsData();
-            const currentText = relArea.value.trim();
-
-            if (!apiKey) {
-                relArea.value = buildLocalTechnicalReportText();
-                syncToPrint();
-                showToast('Relazione tecnica generata (inserisci la chiave Gemini in Impostazioni per AI avanzata).', 'info');
-                return;
-            }
-
-            showToast('Elaborazione relazione tecnica con Gemini AI...', 'info');
-
-            try {
-                const promptPayload = {
-                    modalita: mode,
-                    tipologia_intervento: tipo,
-                    apparecchiature: assets,
-                    parametri_fgas: mode === 'professional' ? {
-                        azoto: document.getElementById('fgas_azoto')?.value || '',
-                        vuoto: document.getElementById('fgas_vuoto')?.value || '',
-                        tipo_gas: document.getElementById('fgas_tipo_gas')?.value || '',
-                        kg_carica: document.getElementById('fgas_kg_carica')?.value || '',
-                        co2_eq: document.getElementById('fgas_co2_eq')?.value || '',
-                        ampere: document.getElementById('fgas_ampere')?.value || '',
-                        condensa: document.getElementById('fgas_condensa')?.value || ''
-                    } : null,
-                    parametri_caldaia: mode === 'caldaia' ? {
-                        tenuta_gas: document.getElementById('term_tenuta_gas')?.value || '',
-                        tipo_gas: document.getElementById('term_tipo_gas')?.value || '',
-                        pressione_idr: document.getElementById('term_pressione_idr')?.value || '',
-                        tiraggio: document.getElementById('term_tiraggio')?.value || ''
-                    } : null,
-                    bozza_tecnico: currentText
-                };
-
-                const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        system_instruction: {
-                            parts: [{
-                                text: "Sei un tecnico specializzato HVAC / F-GAS / termoidraulica in Italia. Redigi una relazione tecnica di intervento chiara, precisa, formale e sintetica in italiano, pronta per il rapporto di lavoro. Non inventare dati mancanti; usa solo quanto fornito e mantieni eventuali note operative dell'utente."
-                            }]
-                        },
-                        contents: [{
-                            role: 'user',
-                            parts: [{ text: JSON.stringify(promptPayload) }]
-                        }]
-                    })
-                });
-
-                const data = await resp.json();
-                const aiText = data?.candidates?.[0]?.content?.parts?.map(p => p.text).filter(Boolean).join('\n').trim();
-
-                if (!resp.ok || !aiText) {
-                    relArea.value = buildLocalTechnicalReportText();
-                    syncToPrint();
-                    showToast('AI non disponibile al momento: applicata bozza tecnica locale.', 'info');
-                    return;
-                }
-
-                relArea.value = aiText;
-                syncToPrint();
-                showToast('Relazione tecnica perfezionata con Gemini AI!', 'success');
-            } catch (_) {
-                relArea.value = buildLocalTechnicalReportText();
-                syncToPrint();
-                showToast('Errore di rete AI: applicata bozza tecnica locale.', 'info');
-            }
-        }
-
-        function saveApiKey() {
-            const keyInput = document.getElementById('gemini_api_key');
-            const keyVal = (keyInput?.value || '').trim();
-            if (!keyVal) {
-                showToast('Inserisci una chiave API Gemini valida prima di salvare.', 'error');
-                return;
-            }
-            try {
-                localStorage.setItem('ilt_gemini_api_key', keyVal);
-            } catch (_) {}
-            showToast('Chiave API Gemini salvata sul dispositivo!', 'success');
         }
 
         function loadDemoData() {
@@ -5192,11 +4767,6 @@
             addExtraRow();
             renderReportPhotosUI();
             restoreDraftFromLocal();
-            try {
-                const savedKey = localStorage.getItem('ilt_gemini_api_key');
-                const keyInput = document.getElementById('gemini_api_key');
-                if (savedKey && keyInput) keyInput.value = savedKey;
-            } catch (_) {}
             if (isPublicTrackingRoute()) {
                 openClientTrackerView(getTrackingCodeFromUrl());
             }
